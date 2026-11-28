@@ -141,7 +141,7 @@ MtShader::MtShader(MtDevice& dev, const void* source, size_t srcSize)
     }
 
   if(stage==ShaderReflection::Stage::Mesh) {
-    Log::d(msl);
+    // Log::d(msl);
     }
 
   auto main = NsPtr<NS::String>(NS::String::string("main0",NS::UTF8StringEncoding));
