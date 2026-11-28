@@ -10,16 +10,6 @@
 
 using namespace Tempest;
 
-static uint32_t mipCount(uint32_t w, uint32_t h) {
-  uint32_t s = std::max(w,h);
-  uint32_t n = 1;
-  while(s>1) {
-    ++n;
-    s = s/2;
-    }
-  return n;
-  }
-
 Encoder<Tempest::CommandBuffer>::Encoder(Tempest::CommandBuffer* ow)
   :impl(ow->impl.handler) {
   impl->begin();
@@ -234,7 +224,9 @@ void Encoder<Tempest::CommandBuffer>::dispatchThreads(Size sz) {
   }
 
 void Encoder<CommandBuffer>::dispatchIndirect(const StorageBuffer& indirect, size_t offset) {
-  if (offset % 4 != 0)
+  if(state.stage==Rendering)
+    throw std::system_error(Tempest::GraphicsErrc::ComputeCallInRenderPass);
+  if(offset % 4 != 0)
     throw std::system_error(Tempest::GraphicsErrc::InvalidStorageBuffer);
   impl->dispatchIndirect(*indirect.impl.impl.handler, offset);
   }
@@ -260,8 +252,11 @@ void Encoder<CommandBuffer>::setFramebuffer(std::initializer_list<AttachmentDesc
 
 void Tempest::Encoder<Tempest::CommandBuffer>::implSetFramebuffer(const AttachmentDesc* rt, size_t rtSize,
                                                                   const AttachmentDesc* zd) {
-  if(state.stage==Rendering)
+  if(state.stage==Rendering) {
     impl->endRendering();
+    state.curPipeline = nullptr;
+    state.stage       = None;
+    }
 
   if((rtSize+(zd ? 1 : 0)) > MaxFramebufferAttachments)
     throw IncompleteFboException();
@@ -298,8 +293,7 @@ void Tempest::Encoder<Tempest::CommandBuffer>::implSetFramebuffer(const Attachme
     }
 
   impl->beginRendering(fbo, rtSize+(zd ? 1 : 0), w, h);
-  state.stage       = Rendering;
-  state.curPipeline = nullptr;
+  state.stage = Rendering;
   }
 
 void Encoder<CommandBuffer>::copy(const Attachment& src, uint32_t mip, StorageBuffer& dest, size_t offset) {
@@ -318,7 +312,8 @@ void Encoder<CommandBuffer>::copy(const Texture2d& src, uint32_t mip, StorageBuf
   impl->copy(*dest.impl.impl.handler,offset,tx,w,h,mip);
   }
 
-void Encoder<CommandBuffer>::generateMipmaps(Attachment& tex) {
-  uint32_t w = tex.w(), h = tex.h();
-  impl->generateMipmap(*textureCast<Texture2d&>(tex).impl.handler,w,h,mipCount(w,h));
+void Encoder<CommandBuffer>::generateMipmaps(Attachment& img) {
+  auto&    tex = textureCast<Texture2d&>(img);
+  uint32_t w   = tex.w(), h = tex.h();
+  impl->generateMipmap(*tex.impl.handler,w,h,tex.mipCount());
   }
