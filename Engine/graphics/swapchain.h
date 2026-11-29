@@ -21,6 +21,7 @@ class Swapchain final {
 
     void        reset();
     Attachment& acquire();
+    Attachment& acquire(uint64_t timeoutMs);
 
   private:
     Swapchain(AbstractGraphicsApi::Swapchain* sw);

@@ -3,6 +3,8 @@
 #include <Tempest/Attachment>
 #include <Tempest/Device>
 
+#include <limits>
+
 using namespace Tempest;
 
 Swapchain::Swapchain(AbstractGraphicsApi::Swapchain* sw)
@@ -44,7 +46,12 @@ void Swapchain::reset() {
   }
 
 Attachment& Swapchain::acquire() {
+  return acquire(std::numeric_limits<uint64_t>::max());
+  }
+
+Attachment& Swapchain::acquire(uint64_t timeoutMs) {
   auto& ret = imgRing[imgRingAt];
-  ret = Attachment(impl.handler, impl.handler->currentBackBuffer());
+  auto  img = impl.handler->currentBackBuffer(timeoutMs);
+  ret       = img == nullptr ? Attachment() : Attachment(impl.handler, img);
   return ret;
   }

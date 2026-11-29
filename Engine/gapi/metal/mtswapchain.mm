@@ -143,7 +143,7 @@ void MtSwapchain::reset() {
   imgCount = uint32_t(lay.maximumDrawableCount);
   }
 
-AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer() {
+AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer(uint64_t /*timeoutMs*/) {
   auto pool = NsPtr<NS::AutoreleasePool>::init();
 
   /*
