@@ -109,19 +109,18 @@ MtSwapchain::MtSwapchain(MtDevice& dev, SystemApi::Window *w)
   pimpl->wnd.rootViewController.view = pimpl->view;
 #endif
 
-  CAMetalLayer* lay = pimpl->metalLayer();
   const float dpi = backingScaleFactor(pimpl->wnd);
+  CA::MetalLayer* lay = reinterpret_cast<CA::MetalLayer*>(pimpl->metalLayer());
+  lay->setDevice(dev.impl.get());
+  [pimpl->metalLayer() setContentsScale:dpi]; // hack, as metalcpp missing this method
     
-  lay.device = id<MTLDevice>(dev.impl.get());
-    
-  [lay setContentsScale:dpi];
 #if defined(__IOS__)
   // Swapchain takes too much memory on 2GB iPhone
-  lay.maximumDrawableCount      = 2;
+  lay->setMaximumDrawableCount(2);
 #endif
-  lay.pixelFormat               = MTLPixelFormatBGRA8Unorm;
-  lay.allowsNextDrawableTimeout = NO;
-  lay.framebufferOnly           = NO;
+  lay->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
+  lay->setAllowsNextDrawableTimeout(false);
+  lay->setFramebufferOnly(true); // swapchains are non-samplable in Tempest
 
   reset();
   }
@@ -135,15 +134,13 @@ void MtSwapchain::reset() {
   dev.waitIdle(); // pending commands
 
   // https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc
-  CAMetalLayer* lay = pimpl->metalLayer();
+  CA::MetalLayer* lay = reinterpret_cast<CA::MetalLayer*>(pimpl->metalLayer());
   auto wrect = windowRect(pimpl->wnd);
-  // auto lrect = lay.frame;
-  lay.drawableSize = wrect.size;
-  sz       = {int(wrect.size.width), int(wrect.size.height)};
-  imgCount = uint32_t(lay.maximumDrawableCount);
+  lay->setDrawableSize(wrect.size);
+  sz = {int(wrect.size.width), int(wrect.size.height)};
   }
 
-AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer(uint64_t /*timeoutMs*/) {
+AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer(uint64_t timeoutMs) {
   auto pool = NsPtr<NS::AutoreleasePool>::init();
 
   /*
@@ -155,7 +152,7 @@ AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer(uint64_t /*timeoutM
   */
 
   CA::MetalLayer* lay = reinterpret_cast<CA::MetalLayer*>(pimpl->metalLayer());
-  //lay->setAllowsNextDrawableTimeout(timeoutMs > 1'000); //TODO: update metal headers
+  lay->setAllowsNextDrawableTimeout(timeoutMs > 1'000);
 
   auto drawable = lay->nextDrawable();
   if(drawable==nullptr) {

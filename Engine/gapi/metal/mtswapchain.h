@@ -17,7 +17,7 @@ namespace Detail {
 
 class MtDevice;
 
-class MtSwapchain : public AbstractGraphicsApi::Swapchain {
+class MtSwapchain final : public AbstractGraphicsApi::Swapchain {
   public:
     MtSwapchain(MtDevice& dev, SystemApi::Window* w);
     ~MtSwapchain();
@@ -38,8 +38,6 @@ class MtSwapchain : public AbstractGraphicsApi::Swapchain {
     Tempest::Size         sz;
     MtTextureSwapcain     currentAtt;
     NsPtr<CA::MetalDrawable> currentDrawable;
-
-    uint32_t              imgCount   = 0;
   };
 
 }
