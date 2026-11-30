@@ -270,12 +270,12 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
   }
 
 - (void)windowDidChangeOcclusionState:(NSNotification*)notification {
-  NSWindow* wnd  = [notification object];
-  const bool vis = (wnd.occlusionState & NSWindowOcclusionStateVisible)!=0;
-  if(vis==isVisible)
+  NSWindow*  wnd = [notification object];
+  const bool vis = (wnd.occlusionState & NSWindowOcclusionStateVisible) != 0;
+  if(vis == isVisible)
     return;
   isVisible = vis;
-  // Like IsIconic on Windows: don't render while the window can't be seen (minimized, hidden or covered), to save power.
+  // Save power like IsIconic on Windows: don't render while the window is minimized, hidden or covered.
   if(vis) {
     ++visibleWindows;
     CVDisplayLinkStart(displayLink);
@@ -489,12 +489,12 @@ int MacOSApi::implExec(SystemApi::AppCallBack &cb) {
       std::this_thread::yield();
     // Nothing to draw while all windows are hidden: sleep until an event arrives instead of spinning,
     // waking regularly so timers still fire.
-    if(visibleWindows==0) {
+    if(visibleWindows == 0) {
       const uint64_t wait = std::min<uint64_t>(cb.timeToTimer(), 16);
-      [NSApp nextEventMatchingMask: NSEventMaskAny
-             untilDate: [NSDate dateWithTimeIntervalSinceNow: double(wait)/1000.0]
-             inMode: NSDefaultRunLoopMode
-             dequeue: NO];
+      [NSApp nextEventMatchingMask:NSEventMaskAny
+                         untilDate:[NSDate dateWithTimeIntervalSinceNow:double(wait) / 1000.0]
+                            inMode:NSDefaultRunLoopMode
+                           dequeue:NO];
       }
     }
   return 0;
