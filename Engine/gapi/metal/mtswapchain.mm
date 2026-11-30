@@ -154,8 +154,10 @@ AbstractGraphicsApi::Texture* MtSwapchain::currentBackBuffer(uint64_t /*timeoutM
     }
   */
 
-  CA::MetalLayer* lay      = reinterpret_cast<CA::MetalLayer*>(pimpl->metalLayer());
-  auto            drawable = lay->nextDrawable();
+  CA::MetalLayer* lay = reinterpret_cast<CA::MetalLayer*>(pimpl->metalLayer());
+  //lay->setAllowsNextDrawableTimeout(timeoutMs > 1'000); //TODO: update metal headers
+
+  auto drawable = lay->nextDrawable();
   if(drawable==nullptr) {
     throw SwapchainSuboptimal();
     }
