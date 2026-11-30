@@ -208,9 +208,12 @@ void Detail::ImplMacOSApi::onDidResignKey(void* hwnd, void* w) {
   @public Tempest::Window* owner;
   @public CVDisplayLinkRef displayLink;
   @public std::atomic_bool hasPendingFrame;
+  @public bool             isVisible;
   }
 - (void)dispatchRenderer;
 @end
+
+static int visibleWindows = 0;
 
 static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
                                     const CVTimeStamp* /*now*/, const CVTimeStamp* /*outputTime*/,
@@ -235,11 +238,15 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
   CVDisplayLinkCreateWithActiveCGDisplays(&displayLink);
   CVDisplayLinkSetOutputCallback(displayLink, &displayLinkCallback, (__bridge void*)self);
   CVDisplayLinkStart(displayLink);
+  isVisible = true;
+  ++visibleWindows;
   return self;
   }
 
 - (void)dealloc {
   CVDisplayLinkStop(displayLink);
+  if(isVisible)
+    --visibleWindows;
   [super dealloc];
   }
 
@@ -260,6 +267,22 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
 - (void)windowDidResize:(NSNotification*)notification {
   NSWindow* wnd  = [notification object];
   Detail::ImplMacOSApi::onDidResize(owner,wnd);
+  }
+
+- (void)windowDidChangeOcclusionState:(NSNotification*)notification {
+  NSWindow*  wnd = [notification object];
+  const bool vis = (wnd.occlusionState & NSWindowOcclusionStateVisible) != 0;
+  if(vis == isVisible)
+    return;
+  isVisible = vis;
+  // Save power like IsIconic on Windows: don't render while the window is minimized, hidden or covered.
+  if(vis) {
+    ++visibleWindows;
+    CVDisplayLinkStart(displayLink);
+    } else {
+    --visibleWindows;
+    CVDisplayLinkStop(displayLink);
+    }
   }
 
 - (void)dispatchRenderer{
@@ -464,6 +487,15 @@ int MacOSApi::implExec(SystemApi::AppCallBack &cb) {
     implProcessEvents(cb);
     if(!cb.onTimer())
       std::this_thread::yield();
+    // Nothing to draw while all windows are hidden: sleep until an event arrives instead of spinning,
+    // waking regularly so timers still fire.
+    if(visibleWindows == 0) {
+      const uint64_t wait = std::min<uint64_t>(cb.timeToTimer(), 16);
+      [NSApp nextEventMatchingMask:NSEventMaskAny
+                         untilDate:[NSDate dateWithTimeIntervalSinceNow:double(wait) / 1000.0]
+                            inMode:NSDefaultRunLoopMode
+                           dequeue:NO];
+      }
     }
   return 0;
   }
