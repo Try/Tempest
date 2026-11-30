@@ -23,7 +23,7 @@ class MtSwapchain : public AbstractGraphicsApi::Swapchain {
     ~MtSwapchain();
 
     void          reset() override;
-    auto          currentBackBuffer() -> AbstractGraphicsApi::Texture* override;
+    auto          currentBackBuffer(uint64_t timeoutMs) -> AbstractGraphicsApi::Texture* override;
     uint32_t      w() const override;
     uint32_t      h() const override;
     void          present();

@@ -556,14 +556,18 @@ bool VSwapchain::isSwapchainLost(VkResult code) const {
   return code==VK_ERROR_OUT_OF_DATE_KHR;
   }
 
-AbstractGraphicsApi::Texture* VSwapchain::currentBackBuffer() {
+AbstractGraphicsApi::Texture* VSwapchain::currentBackBuffer(uint64_t timeoutMs) {
   if(currentSyncState == SyncState::S_Idle) {
 #if defined(__ANDROID__)
     // Drivers may keep presenting to a window Android has already replaced
     if(window.get()!=AndroidApi::nativeWindow(hwnd))
       throw SwapchainSuboptimal();
 #endif
-    const VkResult code = implAcquireNextImage();
+    const uint64_t maxMs   = std::numeric_limits<uint64_t>::max() / 1000000;
+    const uint64_t timeout = timeoutMs < maxMs ? timeoutMs * 1000000 : std::numeric_limits<uint64_t>::max();
+    const VkResult code    = implAcquireNextImage(timeout);
+    if(code == VK_TIMEOUT || code == VK_NOT_READY)
+      return nullptr;
     if(code==VK_ERROR_DEVICE_LOST || code==VK_ERROR_SURFACE_LOST_KHR)
       vkAssert(code);
     if(isSwapchainLost(code))
@@ -589,20 +593,25 @@ VkSemaphore VSwapchain::aquireSemaphore() {
   return VK_NULL_HANDLE;
   }
 
-VkResult VSwapchain::implAcquireNextImage() {
+VkResult VSwapchain::implAcquireNextImage(uint64_t timeout) {
   auto dev = device.device.impl;
 
-  vkWaitForFences(dev, 1, &aquireFence[frameId], VK_TRUE, std::numeric_limits<uint64_t>::max());
+  const uint64_t start = Application::tickCount();
+  const VkFence  fences[2] = {aquireFence[frameId], presentFence[frameId]};
+  // We need to wait for any command-buffer that may reference aquireSem[] in the past
+  if(vkWaitForFences(dev, 2, fences, VK_TRUE, timeout) == VK_TIMEOUT)
+    return VK_TIMEOUT;
   vkResetFences(dev, 1, &aquireFence[frameId]);
 
-  // We need to wait for any command-buffer that may reference aquireSem[] in the past
-  vkWaitForFences(dev, 1, &presentFence[frameId], VK_TRUE, std::numeric_limits<uint64_t>::max());
-  vkResetFences(dev, 1, &presentFence[frameId]);
+  if(timeout != std::numeric_limits<uint64_t>::max()) {
+    const uint64_t spent = (Application::tickCount() - start) * 1000000;
+    timeout              = spent < timeout ? timeout - spent : 0;
+    }
 
   uint32_t id   = uint32_t(-1);
   VkResult code = vkAcquireNextImageDBG(device.device.impl,
                                         swapChain,
-                                        std::numeric_limits<uint64_t>::max(),
+                                        timeout,
                                         aquireSem[frameId],
                                         aquireFence[frameId],
                                         &id);
@@ -613,6 +622,8 @@ VkResult VSwapchain::implAcquireNextImage() {
       std::terminate(); // unrecoverable
     return code;
     }
+  // presentFence is reset only once an image is acquired: a failed acquire leaves it signaled for the next one
+  vkResetFences(dev, 1, &presentFence[frameId]);
 
   imgIndex = id;
   return code;

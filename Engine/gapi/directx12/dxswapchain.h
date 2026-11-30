@@ -27,7 +27,7 @@ class DxSwapchain : public AbstractGraphicsApi::Swapchain {
     uint32_t    w()      const override { return imgW; }
     uint32_t    h()      const override { return imgH; }
     void        reset() override;
-    auto        currentBackBuffer() -> AbstractGraphicsApi::Texture* override;
+    auto        currentBackBuffer(uint64_t timeoutMs) -> AbstractGraphicsApi::Texture* override;
 
     void        queuePresent();
 

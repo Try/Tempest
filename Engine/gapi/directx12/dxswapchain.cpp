@@ -82,7 +82,7 @@ void DxSwapchain::reset() {
   initImages();
   }
 
-auto DxSwapchain::currentBackBuffer() -> AbstractGraphicsApi::Texture* {
+auto DxSwapchain::currentBackBuffer(uint64_t /*timeoutMs*/) -> AbstractGraphicsApi::Texture* {
   const auto imgIndex = impl->GetCurrentBackBufferIndex();
   const auto image    = views[imgIndex].get();
 

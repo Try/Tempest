@@ -32,7 +32,7 @@ class VSwapchain : public AbstractGraphicsApi::Swapchain {
     uint32_t                 w()      const override;
     uint32_t                 h()      const override;
     void                     reset() override;
-    auto                     currentBackBuffer() -> AbstractGraphicsApi::Texture* override;
+    auto                     currentBackBuffer(uint64_t timeoutMs) -> AbstractGraphicsApi::Texture* override;
 
     VkSemaphore              aquireSemaphore();
     void                     present();
@@ -138,7 +138,7 @@ class VSwapchain : public AbstractGraphicsApi::Swapchain {
     uint32_t                 findImageCount(const SwapChainSupport& support) const;
 
     bool                     isSwapchainLost(VkResult code) const;
-    VkResult                 implAcquireNextImage();
+    VkResult                 implAcquireNextImage(uint64_t timeout);
 
   friend class VDevice;
   };

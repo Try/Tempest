@@ -27,7 +27,7 @@ Size Attachment::size() const {
 
 bool Attachment::isEmpty() const {
   if(sImpl.swapchain)
-    return int(sImpl.swapchain->w()> 0 && sImpl.swapchain->h()>0);
+    return sImpl.swapchain->w() == 0 || sImpl.swapchain->h() == 0;
   return tImpl.isEmpty();
   }
 
