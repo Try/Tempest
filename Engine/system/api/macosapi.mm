@@ -485,28 +485,30 @@ bool MacOSApi::implIsRunning() {
 int MacOSApi::implExec(SystemApi::AppCallBack &cb) {
   while(::isRunning.load()) {
     implProcessEvents(cb);
-    if(!cb.onTimer())
+    }
+  return 0;
+  }
+
+void MacOSApi::implProcessEvents(SystemApi::AppCallBack& app) {
+  NSEvent* evt = [NSApp nextEventMatchingMask: NSEventMaskAny
+                 untilDate: nil
+                 inMode: NSDefaultRunLoopMode
+                 dequeue: YES];
+  if(evt==nil) {
+    // Timers run here rather than in implExec, so they keep firing inside nested loops such as Dialog::exec.
+    if(!app.onTimer())
       std::this_thread::yield();
     // Nothing to draw while all windows are hidden: sleep until an event arrives instead of spinning,
     // waking regularly so timers still fire.
     if(visibleWindows == 0) {
-      const uint64_t wait = std::min<uint64_t>(cb.timeToTimer(), 16);
+      const uint64_t wait = std::min<uint64_t>(app.timeToTimer(), 16);
       [NSApp nextEventMatchingMask:NSEventMaskAny
                          untilDate:[NSDate dateWithTimeIntervalSinceNow:double(wait) / 1000.0]
                             inMode:NSDefaultRunLoopMode
                            dequeue:NO];
       }
-    }
-  return 0;
-  }
-
-void MacOSApi::implProcessEvents(SystemApi::AppCallBack&) {
-  NSEvent* evt = [NSApp nextEventMatchingMask: NSEventMaskAny
-                 untilDate: nil
-                 inMode: NSDefaultRunLoopMode
-                 dequeue: YES];
-  if(evt==nil)
     return;
+    }
   NSEventType type = [evt type];
   NSWindow*   wnd  = evt.window;
 
