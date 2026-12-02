@@ -100,25 +100,52 @@ Application::~Application(){
   impl.font    = Font();
   }
 
-void Application::sleep(uint32_t msecIn) {
-  const auto     start         = std::chrono::steady_clock::now();
+void Application::sleep(const uint32_t msecIn) {
+  // partially based on : https://blog.bearcats.nl/perfect-sleep-function/
   const auto     wtime         = std::chrono::milliseconds(msecIn);
-  const uint32_t wtGranularity = 5;
+  const auto     start         = std::chrono::steady_clock::now();
+  const auto     end           = start + wtime;
+  const uint32_t wtGranularity = 8;
 
-  if(msecIn>wtGranularity) {
+  if(msecIn > wtGranularity) {
     std::this_thread::sleep_for(std::chrono::milliseconds(msecIn-wtGranularity));
     }
-  // spin lock
+
+  using namespace std::chrono_literals;
+
+  auto step     = std::chrono::duration_cast<std::chrono::steady_clock::duration>(2ms);
+  auto now      = std::chrono::steady_clock::now();
+  auto fineStep = step;
+  if(end-now > 2*step) {
+    const auto t = now;
+    std::this_thread::sleep_for(500us);
+    now      = std::chrono::steady_clock::now();
+    fineStep = now-t + 250us;
+    }
+
+  while(end-now > step) {
+    const auto t = now;
+    std::this_thread::sleep_for(1ms);
+    now  = std::chrono::steady_clock::now();
+    step = std::max(step, now-t);
+    }
+
+  while(fineStep < step && end-now > fineStep) {
+    const auto t = now;
+    std::this_thread::sleep_for(500us);
+    now      = std::chrono::steady_clock::now();
+    fineStep = std::max(fineStep, now-t + 250us);
+    }
+
   while(true) {
-    auto ms = (std::chrono::steady_clock::now() - start);
-    if(ms>=wtime)
+    if(std::chrono::steady_clock::now() >= end)
       break;
     }
   }
 
 uint64_t Application::tickCount() {
   auto now = std::chrono::steady_clock::now();
-  auto ms = std::chrono::time_point_cast<std::chrono::milliseconds>(now);
+  auto ms  = std::chrono::time_point_cast<std::chrono::milliseconds>(now);
   return uint64_t(ms.time_since_epoch().count())-uint64_t(INT64_MIN);
   }
 

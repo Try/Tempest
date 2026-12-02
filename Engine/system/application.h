@@ -15,7 +15,7 @@ class Application {
     Application(const Application&)=delete;
     virtual ~Application();
 
-    static void         sleep(uint32_t msec);
+    static void         sleep(const uint32_t msec);
     static uint64_t     tickCount();
 
     int                 exec();
