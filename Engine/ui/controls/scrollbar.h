@@ -13,7 +13,7 @@ class ScrollBar : public Tempest::Widget {
     Tempest::Orientation orientation() const;
     Tempest::Signal<void(Tempest::Orientation)> onOrientationChanged;
 
-    void    setRange( int min, int max );
+    void    setRange(int min, int max);
     int64_t range() const;
 
     int     minValue() const;

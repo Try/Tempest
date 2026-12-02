@@ -272,9 +272,11 @@ Rect ScrollBar::elementRect(ScrollBar::Elements e) const {
       if((elements&Elt_Dec)!=0)
         space -= wx;
 
-      int cen   = std::min(cenBtnSize,space);
-      float k = mValue/float(rmax-rmin);
-      int   x = int(float(space-cen)*k);
+      const int cen    = std::min(cenBtnSize, space);
+      const int span   = rmax - rmin;
+      const int offset = mValue - rmin;
+      int       x      = span > 0 ? int((space - cen) * offset / span) : 0;
+
       if((elements&Elt_Inc)!=0)
         x+=wx;
 
