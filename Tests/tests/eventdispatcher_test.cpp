@@ -462,16 +462,6 @@ TEST_F(KeyFocus,HolderDeletesWindow) {
   windowDispatcher.dispatchFocus(*window, out);
   }
 
-TEST_F(KeyFocus,DestroyedWindowReleasesNothing) {
-  a.setFocus(true);
-  down(Event::K_W, 17);
-  dispatcher.dispatchDestroyWindow(nullptr);
-  a.calls.clear();
-  focus(false);
-  for(auto& i : a.calls)
-    EXPECT_NE(i.type, Event::KeyUp);
-  }
-
 TEST_F(KeyFocus,OnlyFocusOutReleases) {
   a.setFocus(true);
   down(Event::K_W, 17);
@@ -487,18 +477,4 @@ TEST_F(KeyFocus,OnlyFocusOutReleases) {
   a.calls.clear();
   down(Event::K_W, 17);
   EXPECT_EQ(a.calls, (std::vector<KeyCall>{{Event::KeyRepeat, Event::K_W}}));
-  }
-
-TEST_F(KeyFocus,FocusOutInsideKeyDown) {
-  struct LeavingWidget : KeyWidget {
-    KeyFocus& test;
-    LeavingWidget(KeyFocus& test):test(test) {}
-    void keyDownEvent(KeyEvent& e) override { note(e); test.focus(false); }
-    };
-  auto& leaving = root.addWidget(new LeavingWidget(*this));
-  leaving.setFocus(true);
-  leaving.calls.clear();
-  down(Event::K_W, 17);
-  up(Event::K_W, 17);
-  EXPECT_EQ(leaving.calls, (std::vector<KeyCall>{{Event::KeyDown, Event::K_W}, {Event::Focus}}));
   }

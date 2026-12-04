@@ -96,7 +96,6 @@ class EventDispatcher final {
       uint32_t                   code = 0;
       };
     std::unordered_map<uint32_t, KeyHold> keyUp;
-    uint64_t                              focusOutCount = 0;
   };
 
 }

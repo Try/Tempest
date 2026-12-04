@@ -172,15 +172,12 @@ void EventDispatcher::dispatchKeyDown(Widget &wnd, KeyEvent &e, uint32_t scancod
   KeyEvent e1(e.key,e.code,mkModifier(),e.type());
   handleModKey(e);
 
-  const uint64_t prevFocusOutCount = focusOutCount;
   for(auto i:overlays) {
     if(!i->bind(wnd))
       continue;
     if(implShortcut(*i,e1))
       return;
     k = implDispatch(*i,e1);
-    if(prevFocusOutCount != focusOutCount)
-      return;
     keyUp[scancode] = {k, e.key, e.code};
     if(!k.expired())
       return;
@@ -189,8 +186,6 @@ void EventDispatcher::dispatchKeyDown(Widget &wnd, KeyEvent &e, uint32_t scancod
   if(implShortcut(wnd,e1))
     return;
   k = implDispatch(wnd,e1);
-  if(prevFocusOutCount != focusOutCount)
-    return;
   keyUp[scancode] = {k, e.key, e.code};
   }
 
@@ -240,7 +235,6 @@ void EventDispatcher::dispatchFocus(Widget& wnd, FocusEvent& e) {
     return;
     }
 
-  ++focusOutCount;
   std::weak_ptr<Widget::Ref> root = wnd.selfReference();
   implReleaseKeys();
   if(root.expired())
@@ -289,22 +283,6 @@ void EventDispatcher::takeOverlay(UiOverlay* ui) {
   }
 
 void EventDispatcher::dispatchDestroyWindow(SystemApi::Window* w) {
-  for(auto& i : keyUp) {
-    auto ref = i.second.ref.lock();
-    if(ref == nullptr)
-      continue;
-    Widget* root = ref->widget;
-    while(root->owner() != nullptr)
-      root = root->owner();
-
-    bool otherWindow = false;
-    if(auto wx = dynamic_cast<Window*>(root))
-      otherWindow = wx->hwnd() != w;
-    else if(auto ui = dynamic_cast<UiOverlay*>(root))
-      otherWindow = ui->owner != nullptr && ui->owner->hwnd() != w;
-    if(!otherWindow)
-      i.second.ref.reset();
-    }
   for(size_t i=0;i<overlays.size();++i)
     overlays[i]->dispatchDestroyWindow(w);
   }
