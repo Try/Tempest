@@ -361,6 +361,7 @@ class VDevice : public AbstractGraphicsApi::Device {
       bool     hasRobustness2     = false;
       bool     hasStoreOpNone     = false;
       bool     hasMaintenance1    = false;
+      bool     hasPoolOutOfMemory = false;
       bool     hasMaintenance5    = false;
       bool     hasDescriptorHeap  = false;
       };

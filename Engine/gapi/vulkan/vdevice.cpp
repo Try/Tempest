@@ -446,6 +446,7 @@ void VDevice::deviceProps(VkInstance instance, const bool hasDeviceFeatures2, Vk
 
   VkPhysicalDeviceProperties prop = {};
   vkGetPhysicalDeviceProperties(physicalDevice, &prop);
+  props.hasPoolOutOfMemory  = props.hasMaintenance1 || prop.apiVersion>=VK_API_VERSION_1_1;
   props.nonCoherentAtomSize = size_t(prop.limits.nonCoherentAtomSize);
   if(props.nonCoherentAtomSize==0)
     props.nonCoherentAtomSize=1;

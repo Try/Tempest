@@ -4,6 +4,7 @@
 #include "vdevice.h"
 #include "vdescriptorarray.h"
 
+#include <algorithm>
 #include <bit>
 
 using namespace Tempest;
@@ -68,18 +69,30 @@ void VPoolCache::notifyDestroy(const AbstractGraphicsApi::NoCopy* res) {
     }
   }
 
-VkDescriptorPool VPoolCache::allocPool() {
-  {
-    std::lock_guard<std::mutex> guard(sync);
-    if(cache.size()>0) {
-      auto ret = cache.back();
-      cache.pop_back();
-      return ret;
-      }
+bool VPoolCache::PoolCapacity::consume(const LayoutDesc& layout) {
+  if(sets==0)
+    return false;
+
+  const auto end = descriptors + count;
+  for(size_t i=0; i<MaxBindings; ++i) {
+    if((layout.active & (1u << i))==0 || layout.bindings[i]==ShaderReflection::Count)
+      continue;
+
+    const auto type = nativeFormat(layout.bindings[i]);
+    const auto need = std::max<uint32_t>(1, layout.count[i]);
+    auto*      slot = std::find_if(descriptors, end, [type](const VkDescriptorPoolSize& size) {
+      return size.type==type;
+      });
+    if(slot==end || slot->descriptorCount<need)
+      return false;
+    slot->descriptorCount -= need;
+    }
+  --sets;
+  return true;
   }
 
-  VkDescriptorPoolSize poolSize[int(ShaderReflection::Class::Count)] = {};
-  size_t               pSize   = 0;
+VkDescriptorPool VPoolCache::allocPool(PoolCapacity& capacity) {
+  capacity = {};
 
   const uint32_t maxResources = 8096;
   const uint32_t maxSamplers  = 1024;
@@ -89,8 +102,7 @@ VkDescriptorPool VPoolCache::allocPool() {
       continue;
     if(i==ShaderReflection::Tlas && !dev.props.raytracing.rayQuery)
       continue;
-    auto& sz = poolSize[pSize];
-    ++pSize;
+    VkDescriptorPoolSize sz = {};
 
     switch(ShaderReflection::Class(i)) {
       case ShaderReflection::Ubo: {
@@ -137,14 +149,26 @@ VkDescriptorPool VPoolCache::allocPool() {
       case ShaderReflection::Push:    break;
       case ShaderReflection::Count:   break;
       }
+
+    addPoolSize(capacity.descriptors, capacity.count, sz.descriptorCount, sz.type);
     }
+  capacity.sets = std::max(maxResources, maxSamplers);
+
+  {
+    std::lock_guard<std::mutex> guard(sync);
+    if(!cache.empty()) {
+      auto ret = cache.back();
+      cache.pop_back();
+      return ret;
+      }
+  }
 
   VkDescriptorPoolCreateInfo poolInfo = {};
   poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-  poolInfo.maxSets       = std::max(maxResources, maxSamplers);
+  poolInfo.maxSets       = capacity.sets;
   poolInfo.flags         = 0;
-  poolInfo.poolSizeCount = uint32_t(pSize);
-  poolInfo.pPoolSizes    = poolSize;
+  poolInfo.poolSizeCount = uint32_t(capacity.count);
+  poolInfo.pPoolSizes    = capacity.descriptors;
 
   VkDescriptorPool ret = VK_NULL_HANDLE;
   vkAssert(vkCreateDescriptorPool(dev.device.impl, &poolInfo, nullptr, &ret));

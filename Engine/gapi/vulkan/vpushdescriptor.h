@@ -1,6 +1,7 @@
 #pragma once
 
 #include "vulkan_sdk.h"
+#include "vpoolcache.h"
 #include "gapi/shaderreflection.h"
 #include <cstdint>
 
@@ -55,10 +56,10 @@ class VPushDescriptor {
 
     struct DescPool {
       DescPool(VDevice& dev);
-      VkDescriptorPool impl = VK_NULL_HANDLE;
+      VkDescriptorPool         impl = VK_NULL_HANDLE;
+      VPoolCache::PoolCapacity remaining;
       };
 
-    VkDescriptorSet allocSet(const VkDescriptorSetLayout dLayout);
     VkDescriptorSet allocSet(const LayoutDesc& layout);
     uint32_t        allocHeap(VkCommandBuffer cmd, const uint32_t sz, const uint32_t step);
 
