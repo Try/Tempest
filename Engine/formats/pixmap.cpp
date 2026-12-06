@@ -274,12 +274,14 @@ struct Pixmap::Impl {
 
     for(uint32_t i=0; i<w; i+=4)
       for(uint32_t r=0; r<h; r+=4){
-        uint32_t pos = ((i/4) + (r/4)*w4)*blocksize;
+        size_t pos = (i / 4 + size_t(r / 4) * w4) * blocksize;
         squish::Decompress( &pixels[0][0][0], &dds[pos], frm );
 
-        for(uint32_t x=0; x<4; ++x)
-          for(uint32_t y=0; y<4; ++y){
-            uint8_t * v = &px[ (i+x + (r+y)*w)*bpp ];
+        const uint32_t bw = std::min(w - i, 4u);
+        const uint32_t bh = std::min(h - r, 4u);
+        for(uint32_t x = 0; x < bw; ++x)
+          for(uint32_t y = 0; y < bh; ++y){
+            uint8_t* v = &px[(size_t(i + x) + size_t(r + y) * w) * bpp];
             std::memcpy( v, pixels[y][x], bpp);
             }
         }
