@@ -10,6 +10,8 @@ class Sound final {
   public:
     Sound()=default;
     Sound(Sound&& s)=default;
+    Sound& operator = (Sound&& s)=default;
+
     explicit Sound(const char* path);
     explicit Sound(const std::string& path);
     explicit Sound(const char16_t* path);
