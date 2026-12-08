@@ -129,8 +129,8 @@ WindowsApi::WindowsApi() {
   winClass.style         = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
   winClass.lpfnWndProc   = Private::wProc;
   winClass.hInstance     = GetModuleHandle(nullptr);
-  winClass.hIcon         = LoadIcon( GetModuleHandle(nullptr), LPCTSTR(MAKEINTRESOURCE(32512)) );
-  winClass.hIconSm       = LoadIcon( GetModuleHandle(nullptr), LPCTSTR(MAKEINTRESOURCE(32512)) );
+  winClass.hIcon         = LoadIcon(GetModuleHandle(nullptr), IDI_APPLICATION);
+  winClass.hIconSm       = LoadIcon(GetModuleHandle(nullptr), IDI_APPLICATION);
   winClass.hCursor       = nullptr; // LoadCursor(nullptr, IDC_ARROW);
   winClass.hbrBackground = nullptr; // (HBRUSH)GetStockObject(BLACK_BRUSH);
   winClass.lpszMenuName  = nullptr;
