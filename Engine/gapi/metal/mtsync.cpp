@@ -30,6 +30,8 @@ void MtFence::propogateError() {
     return;
   if(error==MTL::CommandBufferErrorTimeout)
     throw DeviceHangException();
+  if(error == MTL::CommandBufferErrorOutOfMemory)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
   throw DeviceLostException(errorStr, errorLog);
   }
 

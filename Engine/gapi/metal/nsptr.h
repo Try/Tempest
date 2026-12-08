@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Tempest/Except>
+
 #include <algorithm>
 
 namespace Tempest {
@@ -15,10 +17,20 @@ class NsPtr final {
     ~NsPtr(){ if(p!=nullptr) p->release(); }
 
     static NsPtr<T> init() {
-      auto p = T::alloc();
-      if(p==nullptr)
-        return NsPtr<T>();
-      return NsPtr<T>(p->init());
+      auto ptr = T::alloc();
+      return init(ptr == nullptr ? nullptr : ptr->init());
+      }
+
+    static NsPtr<T> init(T* ptr) {
+      if(ptr == nullptr)
+        throw std::system_error(GraphicsErrc::OutOfHostMemory);
+      return NsPtr<T>(ptr);
+      }
+
+    static NsPtr<T> retain(T* ptr) {
+      if(ptr == nullptr)
+        throw std::system_error(GraphicsErrc::OutOfVideoMemory);
+      return NsPtr<T>(ptr->retain());
       }
 
     NsPtr& operator = (const NsPtr&)=delete;

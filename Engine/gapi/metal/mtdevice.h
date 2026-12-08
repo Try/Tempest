@@ -289,6 +289,7 @@ class MtDevice : public AbstractGraphicsApi::Device {
     void                     signalFence(MtFence& t, MTL::CommandBufferStatus st, MTL::CommandBufferError errC, NS::Error* desc);
 
     static void handleError(NS::Error* err);
+    static void waitForCompletion(MTL::CommandBuffer& cmd);
 
     NsPtr<MTL::Device>         impl;
     NsPtr<MTL::CommandQueue>   queue;
@@ -306,10 +307,11 @@ class MtDevice : public AbstractGraphicsApi::Device {
     static void deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev);
   };
 
-inline void mtAssert(void* obj, NS::Error* err) {
+inline void mtAssert(void* obj, NS::Error* err = nullptr) {
   if(T_LIKELY(obj!=nullptr))
     return;
   MtDevice::handleError(err);
+  throw std::system_error(GraphicsErrc::OutOfVideoMemory);
   }
 
 }

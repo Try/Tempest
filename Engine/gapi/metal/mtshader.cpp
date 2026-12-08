@@ -126,8 +126,8 @@ MtShader::MtShader(MtDevice& dev, const void* source, size_t srcSize)
   //Log::d(msl);
 
   auto       opt = NsPtr<MTL::CompileOptions>::init();
+  auto       str = NsPtr<NS::String>::init(NS::String::string(msl.c_str(), NS::UTF8StringEncoding));
   NS::Error* err = nullptr;
-  auto       str = NsPtr<NS::String>(NS::String::string(msl.c_str(),NS::UTF8StringEncoding));
   str->retain();
   library = NsPtr<MTL::Library>(dev.impl->newLibrary(str.get(), opt.get(), &err));
 
@@ -139,17 +139,25 @@ MtShader::MtShader(MtDevice& dev, const void* source, size_t srcSize)
 #endif
     throw std::system_error(Tempest::GraphicsErrc::InvalidShaderModule, e);
     }
+  if(library == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfHostMemory);
 
   if(stage==ShaderReflection::Stage::Mesh) {
     // Log::d(msl);
     }
 
-  auto main = NsPtr<NS::String>(NS::String::string("main0",NS::UTF8StringEncoding));
+  auto main = NsPtr<NS::String>::init(NS::String::string("main0", NS::UTF8StringEncoding));
   main->retain();
 
   auto cvar = NsPtr<MTL::FunctionConstantValues>::init();
   //cvar->setConstantValues();
+  err  = nullptr;
   impl = NsPtr<MTL::Function>(library->newFunction(main.get(), cvar.get(), &err));
+  if(impl == nullptr) {
+    if(err != nullptr)
+      throw std::system_error(GraphicsErrc::InvalidShaderModule, err->localizedDescription()->utf8String());
+    throw std::system_error(GraphicsErrc::OutOfHostMemory);
+    }
   }
 
 MtShader::~MtShader() {

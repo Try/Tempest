@@ -60,7 +60,9 @@ MtTexture::MtTexture(MtDevice& dev, const Pixmap& pm, uint32_t mipCnt, TextureFo
 
   auto pool = NsPtr<NS::AutoreleasePool>::init();
   auto cmd  = dev.queue->commandBuffer();
+  mtAssert(cmd);
   auto enc  = cmd->blitCommandEncoder();
+  mtAssert(enc);
   if(isCompressedFormat(frm)) {
     enc->copyFromTexture(stage.get(),0,0, impl.get(),0,0, 1,mipCnt);
     } else {
@@ -71,7 +73,7 @@ MtTexture::MtTexture(MtDevice& dev, const Pixmap& pm, uint32_t mipCnt, TextureFo
   enc->endEncoding();
   cmd->commit();
   // TODO: implement proper upload engine
-  cmd->waitUntilCompleted();
+  MtDevice::waitForCompletion(*cmd);
   }
 
 MtTexture::~MtTexture() {
@@ -103,8 +105,6 @@ NsPtr<MTL::Texture> MtTexture::alloc(TextureFormat frm,
                                      const uint32_t w, const uint32_t h, const uint32_t d, const uint32_t mips,
                                      MTL::StorageMode smode, MTL::TextureUsage umode) {
   auto desc = NsPtr<MTL::TextureDescriptor>::init();
-  if(desc==nullptr)
-    throw std::system_error(GraphicsErrc::OutOfHostMemory);
 
   const bool linear = ((umode & MTL::TextureUsageShaderWrite) && dev.prop.hasAtomicFormat(frm) && !dev.useNativeImageAtomic());
   if(linear) {
@@ -161,7 +161,9 @@ void MtTexture::readPixels(Pixmap& out, TextureFormat frm, const uint32_t w, con
   NsPtr<MTL::Texture> stage = alloc(frm,w,h,0,1,opt,MTL::TextureUsageShaderRead);
   auto pool = NsPtr<NS::AutoreleasePool>::init();
   auto cmd  = dev.queue->commandBuffer();
+  mtAssert(cmd);
   auto enc  = cmd->blitCommandEncoder();
+  mtAssert(enc);
   enc->copyFromTexture(impl.get(),0,mip,MTL::Origin(),
                        MTL::Size(w,h,1),
                        stage.get(),0,0,MTL::Origin());
@@ -169,7 +171,7 @@ void MtTexture::readPixels(Pixmap& out, TextureFormat frm, const uint32_t w, con
     enc->synchronizeResource(stage.get());
   enc->endEncoding();
   cmd->commit();
-  cmd->waitUntilCompleted();
+  MtDevice::waitForCompletion(*cmd);
 
   stage->getBytes(out.data(), w*bpp,MTL::Region(0,0,w,h),0);
   }

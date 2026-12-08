@@ -16,8 +16,6 @@ void MtBlasBuildCtx::pushGeometry(MtDevice& dx,
                                   const MtBuffer& vbo, size_t vboSz, size_t stride,
                                   const MtBuffer& ibo, size_t iboSz, size_t ioffset, IndexClass icls) {
   auto geo = NsPtr<MTL::AccelerationStructureTriangleGeometryDescriptor>::init();
-  if(geo==nullptr)
-    throw std::system_error(GraphicsErrc::OutOfHostMemory);
 
   geo->setVertexBuffer(vbo.impl.get());
   geo->setVertexBufferOffset(0);
@@ -42,7 +40,6 @@ void MtBlasBuildCtx::pushGeometry(MtDevice& dx,
 void MtBlasBuildCtx::bake() {
   auto geoArr = NsPtr<NS::Array>(NS::Array::array(geo.data(), geo.size()));
   desc = NsPtr<MTL::PrimitiveAccelerationStructureDescriptor>::init();
-  desc->retain();
   desc->setGeometryDescriptors(geoArr.get());
   desc->setUsage(MTL::AccelerationStructureUsageNone);
   }
@@ -79,16 +76,14 @@ MtAccelerationStructure::MtAccelerationStructure(MtDevice& dx, const Tempest::Ab
     throw std::system_error(GraphicsErrc::OutOfVideoMemory);
 
   auto cmd = dx.queue->commandBuffer();
+  mtAssert(cmd);
   auto enc = cmd->accelerationStructureCommandEncoder();
+  mtAssert(enc);
   enc->buildAccelerationStructure(impl.get(), ctx.desc.get(), scratch.get(), 0);
   enc->endEncoding();
   cmd->commit();
   // TODO: implement proper upload engine
-  cmd->waitUntilCompleted();
-
-  MTL::CommandBufferStatus s = cmd->status();
-  if(s!=MTL::CommandBufferStatus::CommandBufferStatusCompleted)
-    throw DeviceLostException();
+  MtDevice::waitForCompletion(*cmd);
   }
 
 MtAccelerationStructure::~MtAccelerationStructure() {
@@ -133,9 +128,6 @@ MtTopAccelerationStructure::MtTopAccelerationStructure(MtDevice& dx, const RtIns
 
   auto asArray = NsPtr<NS::Array>(NS::Array::array(reinterpret_cast<NS::Object**>(blas.data()), blas.size()));
   auto desc    = NsPtr<MTL::InstanceAccelerationStructureDescriptor>::init();
-  if(desc==nullptr)
-    throw std::system_error(GraphicsErrc::OutOfHostMemory);
-  desc->retain();
   desc->setInstanceDescriptorBuffer(instances.get());
   desc->setInstanceDescriptorBufferOffset(0);
   desc->setInstanceDescriptorStride(sizeof(MTL::AccelerationStructureUserIDInstanceDescriptor));
@@ -158,12 +150,14 @@ MtTopAccelerationStructure::MtTopAccelerationStructure(MtDevice& dx, const RtIns
     throw std::system_error(GraphicsErrc::OutOfVideoMemory);
 
   auto cmd = dx.queue->commandBuffer();
+  mtAssert(cmd);
   auto enc = cmd->accelerationStructureCommandEncoder();
+  mtAssert(enc);
   enc->buildAccelerationStructure(impl.get(), desc.get(), scratch.get(), 0);
   enc->endEncoding();
   cmd->commit();
   // TODO: implement proper upload engine
-  cmd->waitUntilCompleted();
+  MtDevice::waitForCompletion(*cmd);
   }
 
 MtTopAccelerationStructure::~MtTopAccelerationStructure() {

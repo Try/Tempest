@@ -51,14 +51,11 @@ MTL::SamplerState& MtSamplerCache::get(const Tempest::Sampler& src, bool argBuff
   for(auto& i:values)
     if(i.src==src && i.argBuffers==argBuffers)
       return *i.val;
-  values.emplace_back(Entry());
-  auto& b = values.back();
-  b.src        = src;
-  b.argBuffers = argBuffers;
-  b.val        = mkSampler(src,argBuffers);
-  if(b.val==nullptr)
+  auto val = mkSampler(src, argBuffers);
+  if(val == nullptr)
     throw std::system_error(Tempest::GraphicsErrc::OutOfHostMemory);
-  return *b.val;
+  values.push_back({src, argBuffers, std::move(val)});
+  return *values.back().val;
   }
 
 NsPtr<MTL::SamplerState> MtSamplerCache::mkSampler(const Tempest::Sampler& src, bool argBuffers) {

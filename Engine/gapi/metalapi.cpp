@@ -205,8 +205,10 @@ std::shared_ptr<AbstractGraphicsApi::Fence> MetalApi::submit(Device* d, CommandB
   MTL::CommandBuffer& cmd = *cx.impl;
   dx->onSubmit();
   cmd.addCompletedHandler(^(MTL::CommandBuffer* c){
-    const MTL::CommandBufferStatus s = c->status();
-    dx->signalFence(*pfence, s, MTL::CommandBufferError(c->error()->code()), c->error());
+    const auto s    = c->status();
+    auto       err  = c->error();
+    const auto code = err == nullptr ? MTL::CommandBufferErrorNone : MTL::CommandBufferError(err->code());
+    dx->signalFence(*pfence, s, code, err);
     if(s==MTL::CommandBufferStatusCompleted || s==MTL::CommandBufferStatusError)
       dx->onFinish();
     });

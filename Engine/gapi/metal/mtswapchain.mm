@@ -181,23 +181,22 @@ void MtSwapchain::present() {
   // call a command buffer's presentDrawable: method instead.
   // https://developer.apple.com/documentation/metal/mtldrawable/present%28%29?language=objc
   auto cmd = dev.queue->commandBuffer(desc.get());
+  mtAssert(cmd);
   cmd->presentDrawable(currentDrawable.get());
   dev.onSubmit();
   cmd->addCompletedHandler(^(MTL::CommandBuffer* c){
-      MTL::CommandBufferStatus s = c->status();
-      if(s==MTL::CommandBufferStatusNotEnqueued ||
-          s==MTL::CommandBufferStatusEnqueued ||
-          s==MTL::CommandBufferStatusCommitted ||
-          s==MTL::CommandBufferStatusScheduled)
-        return;
+    const auto status = c->status();
+    if(status != MTL::CommandBufferStatusCompleted && status != MTL::CommandBufferStatusError)
+      return;
 
-      if(s!=MTL::CommandBufferStatusCompleted) {
+    if(status == MTL::CommandBufferStatusError) {
+      if(auto err = c->error()) {
+        Log::e("swapchain fatal error: ", err->localizedDescription()->utf8String());
+        } else {
         Log::e("swapchain fatal error");
-        dev.onFinish();
-        dev.waitIdle();
-        return;
+        }
       }
-      dev.onFinish();
+    dev.onFinish();
     });
   cmd->commit();
 
