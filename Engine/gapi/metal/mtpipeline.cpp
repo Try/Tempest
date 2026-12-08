@@ -143,7 +143,6 @@ void MtPipeline::mkVertexPso(const MtPipelineLay& lay) {
   size_t offset = 0;
   vboIndex = lay.vboIndex;
   vdesc = NsPtr<MTL::VertexDescriptor>::init();
-  vdesc->retain();
   for(size_t i=0; i<vert->vert.decl.size(); ++i) {
     const auto& v = vert->vert.decl[i];
     vdesc->attributes()->object(i)->setBufferIndex(vboIndex);
@@ -158,7 +157,6 @@ void MtPipeline::mkVertexPso(const MtPipelineLay& lay) {
   vdesc->layouts()->object(vboIndex)->setStepFunction(MTL::VertexStepFunctionPerVertex);
 
   pdesc = NsPtr<MTL::RenderPipelineDescriptor>::init();
-  pdesc->retain();
   pdesc->setSampleCount(1); // deprecated
   pdesc->setVertexFunction(vert->impl.get());
   pdesc->setFragmentFunction(frag->impl.get());
@@ -180,7 +178,6 @@ void MtPipeline::mkMeshPso(const MtPipelineLay& lay) {
     }
 
   mdesc = NsPtr<MTL::MeshRenderPipelineDescriptor>::init();
-  mdesc->retain();
   //mdesc->setSampleCount(1);
   mdesc->setObjectFunction((task!=nullptr) ? task->impl.get() : nullptr);
   mdesc->setMeshFunction(mesh->impl.get());
