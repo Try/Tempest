@@ -612,27 +612,38 @@ void VCommandBuffer::setBinding(size_t id, AbstractGraphicsApi::Texture *tex, ui
 
 void VCommandBuffer::setBinding(size_t id, AbstractGraphicsApi::Buffer *buf, size_t offset) {
   bindings.data  [id] = buf;
+  bindings.smp   [id] = Sampler();
+  bindings.map   [id] = ComponentMapping();
   bindings.offset[id] = uint32_t(offset);
   bindings.durty      = true;
   bindings.array      = bindings.array & ~(1u << id);
   }
 
 void VCommandBuffer::setBinding(size_t id, AbstractGraphicsApi::DescArray *arr) {
-  bindings.data[id] = arr;
-  bindings.durty    = true;
-  bindings.array    = bindings.array | (1u << id);
+  bindings.data  [id] = arr;
+  bindings.smp   [id] = Sampler();
+  bindings.map   [id] = ComponentMapping();
+  bindings.offset[id] = 0;
+  bindings.durty      = true;
+  bindings.array      = bindings.array | (1u << id);
   }
 
 void VCommandBuffer::setBinding(size_t id, AbstractGraphicsApi::AccelerationStructure* tlas) {
-  bindings.data[id] = tlas;
-  bindings.durty    = true;
-  bindings.array    = bindings.array & ~(1u << id);
+  bindings.data  [id] = tlas;
+  bindings.smp   [id] = Sampler();
+  bindings.map   [id] = ComponentMapping();
+  bindings.offset[id] = 0;
+  bindings.durty      = true;
+  bindings.array      = bindings.array & ~(1u << id);
   }
 
 void VCommandBuffer::setBinding(size_t id, const Sampler &smp) {
-  bindings.smp[id] = smp;
-  bindings.durty   = true;
-  bindings.array   = bindings.array & ~(1u << id);
+  bindings.data  [id] = nullptr;
+  bindings.smp   [id] = smp;
+  bindings.map   [id] = ComponentMapping();
+  bindings.offset[id] = 0;
+  bindings.durty      = true;
+  bindings.array      = bindings.array & ~(1u << id);
   }
 
 void VCommandBuffer::draw(const AbstractGraphicsApi::Buffer* ivbo, size_t stride, size_t voffset, size_t vsize,
