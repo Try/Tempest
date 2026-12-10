@@ -8,6 +8,7 @@
 #include <Tempest/Window>
 
 #include <atomic>
+#include <climits>
 #include <unordered_set>
 #include <thread>
 
@@ -431,6 +432,26 @@ long long WindowsApi::windowProc(void *_hWnd, uint32_t msg, const unsigned long 
 
     case WM_DESTROY:
       return DefWindowProc( hWnd, msg, wParam, lParam );
+
+    case WM_CANCELMODE: {
+      if(GetCapture() != hWnd)
+        return DefWindowProc(hWnd, msg, wParam, lParam);
+      POINT p = {};
+      if(GetCursorPos(&p)) {
+        ScreenToClient(hWnd, &p);
+        } else {
+        p = {INT_MIN/2, INT_MIN/2};
+        }
+      LRESULT ret = DefWindowProc(hWnd, msg, wParam, lParam);
+      for(uint8_t b = Event::ButtonLeft; b <= Event::ButtonForward; ++b) {
+        // a mouseUpEvent handler may destroy the window
+        if(reinterpret_cast<Tempest::Window*>(GetWindowLongPtr(hWnd, GWLP_USERDATA)) != cb)
+          break;
+        MouseEvent e(p.x, p.y, Event::MouseButton(b), Event::M_NoModifier, 0, 0, Event::MouseUp);
+        SystemApi::dispatchMouseUp(*cb, e);
+        }
+      return ret;
+      }
 
     case WM_XBUTTONDOWN:
     case WM_LBUTTONDOWN:
