@@ -24,6 +24,11 @@ class Sound final {
     bool     isEmpty() const;
     uint64_t timeLength() const;
 
+    uint32_t frequency() const;
+    uint8_t  channelsCount() const;
+    uint8_t  bitsPerSample() const;
+    size_t   byteSize() const;
+
   private:
     struct Header;
     struct WAVEHeader;

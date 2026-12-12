@@ -97,7 +97,7 @@ uint64_t Sound::Data::timeLength() const {
   size     = byteSize;
   fr       = frequency;
   bits     = bitrate(format);
-  channels = channelsCount(format);
+  channels = ::channelsCount(format);
 
   if(channels<=0 || fr<=0)
     return 0;
@@ -105,7 +105,7 @@ uint64_t Sound::Data::timeLength() const {
   if(ssize<=0)
     return 0;
   int samples = size/ssize;
-  return uint64_t(samples*1000)/uint64_t(fr);
+  return uint64_t(samples)*1000/uint64_t(fr);
   }
 
 Sound::Sound(const char *path) {
@@ -153,6 +153,22 @@ void Sound::initData(std::unique_ptr<char[]> buf, int format, size_t size, size_
 
 bool Sound::isEmpty() const {
   return data==nullptr;
+  }
+
+uint32_t Sound::frequency() const {
+  return data ? data->frequency : 0;
+  }
+
+uint8_t Sound::channelsCount() const {
+  return data ? ::channelsCount(data->format) : 0;
+  }
+
+uint8_t Sound::bitsPerSample() const {
+  return data ? bitrate(data->format) : 0;
+  }
+
+size_t Sound::byteSize() const {
+  return data ? data->byteSize : 0;
   }
 
 uint64_t Sound::timeLength() const {
