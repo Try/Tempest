@@ -45,12 +45,19 @@ class VPoolCache {
   private:
     static constexpr const size_t MaxCache = 2;
 
-    struct DSet {
-      VkDescriptorSetLayout dLay = VK_NULL_HANDLE;
-      Bindings              bindings;
+    struct Shared {
+      Shared(VPoolCache& owner, const LayoutDesc &lx, VkDescriptorSetLayout lay);
+      ~Shared();
 
-      VkDescriptorPool      pool = VK_NULL_HANDLE;
-      VkDescriptorSet       set  = VK_NULL_HANDLE;
+      VPoolCache&      owner;
+      VkDescriptorPool pool  = VK_NULL_HANDLE;
+      VkDescriptorSet  set   = VK_NULL_HANDLE;
+      };
+
+    struct DSet {
+      VkDescriptorSetLayout   dLay = VK_NULL_HANDLE;
+      Bindings                bindings;
+      std::shared_ptr<Shared> ptr;
       };
 
     VkDescriptorPool allocPool(const LayoutDesc &l);

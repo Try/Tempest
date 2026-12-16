@@ -11,6 +11,8 @@
 #include "gapi_test_common.h"
 #include "gapi_test_sync.h"
 
+#include <cstring>
+
 using namespace testing;
 using namespace Tempest;
 
@@ -273,6 +275,53 @@ TEST(VulkanApi,Bindless) {
 TEST(VulkanApi,Bindless2) {
 #if !defined(__OSX__)
   GapiTestCommon::Bindless2<VulkanApi>("VulkanApi_Bindless2.png");
+#endif
+  }
+
+TEST(VulkanApi,BindlessDescriptorSetCache) {
+#if !defined(__OSX__)
+  VulkanApi api{ApiFlags::Validation};
+  auto devices = api.devices();
+  const char* name = nullptr;
+  for(auto& gpu:devices)
+    if(gpu.descriptors.nonUniformIndexing)
+      name = gpu.name;
+  if(name==nullptr)
+    return;
+
+  Device device(api,name);
+  auto cs  = device.shader("shader/bindless.comp.sprv");
+  auto pso = device.pipeline(cs);
+  auto ret = device.image2d(TextureFormat::RGBA8,1,1,false);
+
+  Pixmap pixel(1,1,TextureFormat::RGBA8);
+  std::memset(pixel.data(), 0x7f, 4);
+  auto tex = device.texture(pixel,false);
+  auto arr = device.descriptors({&tex});
+
+  auto record = [&](CommandBuffer& cmd, const StorageBuffer* extra) {
+    auto enc = cmd.startEncoding(device);
+    if(extra!=nullptr)
+      enc.setBinding(3,*extra);
+    enc.setBinding(0,arr);
+    enc.setBinding(1,Sampler::nearest());
+    enc.setBinding(2,ret);
+    enc.setPipeline(pso);
+    enc.dispatch(1,1,1);
+    };
+
+  auto cmd = device.commandBuffer();
+  {
+    // Seed the cache with a leftover binding, then record a clean lookup.
+    auto extra = device.ssbo(BufferHeap::Upload,Uninitialized,sizeof(uint32_t));
+    auto seed  = device.commandBuffer();
+    record(seed,&extra);
+    record(cmd,nullptr);
+  }
+
+  device.submit(cmd).wait();
+  auto result = device.readPixels(ret);
+  EXPECT_EQ(0, std::memcmp(pixel.data(),result.data(),4));
 #endif
   }
 
