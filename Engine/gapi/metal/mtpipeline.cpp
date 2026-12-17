@@ -30,10 +30,14 @@ MtPipeline::MtPipeline(MtDevice &d, Topology tp, const RenderState &rs,
   ddesc->setDepthCompareFunction(nativeFormat(rs.zTestMode()));
   ddesc->setDepthWriteEnabled(rs.isZWriteEnabled());
   depthStZ = NsPtr<MTL::DepthStencilState>(d.impl->newDepthStencilState(ddesc.get()));
+  if(depthStZ == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
 
   ddesc->setDepthCompareFunction(MTL::CompareFunctionAlways);
   ddesc->setDepthWriteEnabled(false);
   depthStNoZ = NsPtr<MTL::DepthStencilState>(d.impl->newDepthStencilState(ddesc.get()));
+  if(depthStNoZ == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
 
   auto mesh = findShader(ShaderReflection::Mesh);
   if(mesh!=nullptr) {
@@ -84,9 +88,7 @@ MTL::RenderPipelineState& MtPipeline::inst(const MtFboLayout& lay, size_t stride
   for(auto& i:instance)
     if(i.stride==stride && i.fbo.equals(lay))
       return *i.pso.get();
-  instance.emplace_back();
-
-  Inst& ix = instance.back();
+  Inst ix;
   ix.stride = stride;
   ix.fbo    = lay;
 
@@ -123,7 +125,8 @@ MTL::RenderPipelineState& MtPipeline::inst(const MtFboLayout& lay, size_t stride
     mtAssert(ix.pso.get(),error);
     }
 
-  return *ix.pso.get();
+  instance.push_back(std::move(ix));
+  return *instance.back().pso;
   }
 
 const MtShader* MtPipeline::findShader(ShaderReflection::Stage sh) const {
@@ -140,7 +143,6 @@ void MtPipeline::mkVertexPso(const MtPipelineLay& lay) {
   size_t offset = 0;
   vboIndex = lay.vboIndex;
   vdesc = NsPtr<MTL::VertexDescriptor>::init();
-  vdesc->retain();
   for(size_t i=0; i<vert->vert.decl.size(); ++i) {
     const auto& v = vert->vert.decl[i];
     vdesc->attributes()->object(i)->setBufferIndex(vboIndex);
@@ -155,7 +157,6 @@ void MtPipeline::mkVertexPso(const MtPipelineLay& lay) {
   vdesc->layouts()->object(vboIndex)->setStepFunction(MTL::VertexStepFunctionPerVertex);
 
   pdesc = NsPtr<MTL::RenderPipelineDescriptor>::init();
-  pdesc->retain();
   pdesc->setSampleCount(1); // deprecated
   pdesc->setVertexFunction(vert->impl.get());
   pdesc->setFragmentFunction(frag->impl.get());
@@ -177,7 +178,6 @@ void MtPipeline::mkMeshPso(const MtPipelineLay& lay) {
     }
 
   mdesc = NsPtr<MTL::MeshRenderPipelineDescriptor>::init();
-  mdesc->retain();
   //mdesc->setSampleCount(1);
   mdesc->setObjectFunction((task!=nullptr) ? task->impl.get() : nullptr);
   mdesc->setMeshFunction(mesh->impl.get());
@@ -206,7 +206,7 @@ MtCompPipeline::MtCompPipeline(MtDevice &device, const MtShader &sh)
   //desc->setThreadGroupSizeIsMultipleOfThreadExecutionWidth(desc->maxTotalThreadsPerThreadgroup()%32==0); // it seems no way to guess correct with value
 
   if(const char* name = sh.dbgShortName()){
-    auto str = NsPtr<NS::String>(NS::String::string(name,NS::UTF8StringEncoding));
+    auto str = NsPtr<NS::String>::init(NS::String::string(name, NS::UTF8StringEncoding));
     str->retain();
     desc->setLabel(str.get());
     }
@@ -232,6 +232,8 @@ MtCompPipeline::MtCompPipeline(MtDevice &device, const MtShader &sh)
 #endif
     throw std::system_error(Tempest::GraphicsErrc::InvalidShaderModule, "\""+sh.dbg.source + "\": " + e);
     }
+  if(impl == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
   }
 
 IVec3 MtCompPipeline::workGroupSize() const {

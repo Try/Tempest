@@ -40,7 +40,7 @@ its AppKit startup and run loop. A Tempest window still performs its normal
 guarded `finishLaunching` when Tempest owns the application.
 
 Native discovery, observer lifetime and GameController input handlers use the
-main thread. The separate `ControllerApi` registry owns native resources and
+main thread. The macOS registry owns native resources and
 clears each connection's native pointer during disconnection or registry cleanup.
 Ordinary window creation does not initialize this registry. `GameController` is
 a facade over shared synchronized connection state; `Detail::MacosController`
@@ -110,8 +110,9 @@ compare equal; an empty handle differs from any connection handle.
 
 ## Regression tests
 
-The controller regressions are part of the existing `TempestTests` project and
-use its bundled GoogleTest:
+The portable regressions use the existing `TempestTests` project and its
+bundled GoogleTest. They feed button, axis and connection changes directly
+to the production state machine, so they run without a paired controller.
 
 ```sh
 cmake -S Tests/tests -B build-tests -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -128,26 +129,12 @@ pending edges immediately; a callback exception preserves untouched events.
 The normal test project also builds the renderer and test shaders and requires
 its usual dependencies, including `glslangValidator`.
 
-On macOS, the same project also registers seven native Timer cases alongside
-`TempestTests`. Run the complete suite with:
-
-```sh
-cmake --build build-tests --target TempestTests TimerNativeTests -j4
-ctest --test-dir build-tests --output-on-failure
-```
-
-The `poll`, `mutation`, `nested`, `reentry`, `exception`, `exit` and `native-exit`
-cases cover native polling, callback-time timer changes, nested loops, reentry,
-exception recovery and stopping callbacks after exit. They need no controller
-hardware, but require a desktop session. In Codex, run native macOS tests outside
-the command sandbox with its normal permission elevation.
-
-Local native validation invokes the installed native handlers on synthetic
+The separate macOS fixture in `Tests/tests/macoscontroller_test.mm` is outside
+the default test target. It invokes the installed native handlers on synthetic
 profiles, including retained callbacks, focus recovery, reconnect identity,
 registry cleanup and final handle release on a worker. It initializes AppKit
 without a Tempest window and must run in a desktop session. It does not establish
-physical USB/Bluetooth coverage. Native macOS tests in Codex must run outside
-the command sandbox with its normal permission elevation.
+physical USB/Bluetooth coverage.
 
 Compiler-supported address/undefined-behavior and thread sanitizer runs use
 separate builds. Match sanitizer flags for compiled sources and linking; use

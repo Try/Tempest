@@ -2,7 +2,7 @@
 //
 // Metal/MTLPixelFormat.hpp
 //
-// Copyright 2020-2024 Apple Inc.
+// Copyright 2020-2025 Apple Inc.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -20,11 +20,10 @@
 
 #pragma once
 
+#include "../Foundation/Foundation.hpp"
 #include "MTLDefines.hpp"
 #include "MTLHeaderBridge.hpp"
 #include "MTLPrivate.hpp"
-
-#include <Foundation/Foundation.hpp>
 
 namespace MTL
 {
@@ -50,6 +49,10 @@ _MTL_ENUM(NS::UInteger, PixelFormat) {
     PixelFormatA1BGR5Unorm = 41,
     PixelFormatABGR4Unorm = 42,
     PixelFormatBGR5A1Unorm = 43,
+    PixelFormatRGB8Unorm = 45,
+    PixelFormatRGB8Snorm = 46,
+    PixelFormatRGB8Uint = 47,
+    PixelFormatRGB8Sint = 48,
     PixelFormatR32Uint = 53,
     PixelFormatR32Sint = 54,
     PixelFormatR32Float = 55,
@@ -72,6 +75,11 @@ _MTL_ENUM(NS::UInteger, PixelFormat) {
     PixelFormatBGR10A2Unorm = 94,
     PixelFormatBGR10_XR = 554,
     PixelFormatBGR10_XR_sRGB = 555,
+    PixelFormatRGB16Unorm = 95,
+    PixelFormatRGB16Snorm = 96,
+    PixelFormatRGB16Uint = 97,
+    PixelFormatRGB16Sint = 98,
+    PixelFormatRGB16Float = 99,
     PixelFormatRG32Uint = 103,
     PixelFormatRG32Sint = 104,
     PixelFormatRG32Float = 105,
@@ -82,6 +90,9 @@ _MTL_ENUM(NS::UInteger, PixelFormat) {
     PixelFormatRGBA16Float = 115,
     PixelFormatBGRA10_XR = 552,
     PixelFormatBGRA10_XR_sRGB = 553,
+    PixelFormatRGB32Uint = 120,
+    PixelFormatRGB32Sint = 121,
+    PixelFormatRGB32Float = 122,
     PixelFormatRGBA32Uint = 123,
     PixelFormatRGBA32Sint = 124,
     PixelFormatRGBA32Float = 125,
@@ -168,6 +179,7 @@ _MTL_ENUM(NS::UInteger, PixelFormat) {
     PixelFormatDepth32Float_Stencil8 = 260,
     PixelFormatX32_Stencil8 = 261,
     PixelFormatX24_Stencil8 = 262,
+    PixelFormatUnspecialized = 263,
 };
 
 }

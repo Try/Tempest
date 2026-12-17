@@ -10,6 +10,11 @@ class Sound final {
   public:
     Sound()=default;
     Sound(Sound&& s)=default;
+    Sound& operator = (Sound&& s)=default;
+
+    Sound(const Sound& s)=default;
+    Sound& operator = (const Sound& s)=default;
+
     explicit Sound(const char* path);
     explicit Sound(const std::string& path);
     explicit Sound(const char16_t* path);
@@ -18,6 +23,11 @@ class Sound final {
 
     bool     isEmpty() const;
     uint64_t timeLength() const;
+
+    uint32_t frequency() const;
+    uint8_t  channelsCount() const;
+    uint8_t  bitsPerSample() const;
+    size_t   byteSize() const;
 
   private:
     struct Header;

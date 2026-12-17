@@ -24,6 +24,7 @@ Window::Window(Window::ShowMode sm) {
   }
 
 Window::~Window() {
+  removeAllWidgets();
   Tempest::SystemApi::destroyWindow(id);
   }
 

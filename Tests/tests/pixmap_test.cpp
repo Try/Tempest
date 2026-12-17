@@ -54,3 +54,15 @@ TEST(main,PixmapConv) {
   EXPECT_EQ(px1.format(),TextureFormat::RGBA16);
   px1.save("tst-dxt5.png");
   }
+
+TEST(main,PixmapConvDxtUnaligned) {
+  Pixmap pm(6, 4, TextureFormat::DXT1);
+  auto dds = reinterpret_cast<uint8_t*>(pm.data());
+  dds[1] = 0xF8;
+  dds[8] = 0x1F;
+
+  Pixmap px(pm, TextureFormat::RGBA8);
+  auto rgba = reinterpret_cast<const uint32_t*>(px.data());
+  for(size_t i = 0; i < 6 * 4; ++i)
+    EXPECT_EQ(rgba[i], i % 6 < 4 ? 0xFF0000FF : 0xFFFF0000);
+  }

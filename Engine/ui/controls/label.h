@@ -17,6 +17,7 @@ class Label : public Widget {
     const Color&  textColor() const;
 
     void          setText(std::string_view t);
+    const TextModel& text() const;
 
   protected:
     void          paintEvent(Tempest::PaintEvent &e);
@@ -24,6 +25,7 @@ class Label : public Widget {
   private:
     void          invalidateSizeHint();
     void          updateFont();
+    void          filterAndSetText(std::string_view src);
 
     Font          fnt;
     bool          fntInUse=false;

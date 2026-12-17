@@ -157,21 +157,12 @@ MTL::CommandBufferStatus MtDevice::waitFence(MtFence& t, uint64_t timeout) {
   }
 
 void MtDevice::signalFence(MtFence& t, MTL::CommandBufferStatus st, MTL::CommandBufferError err, NS::Error* desc) {
-  if(st==MTL::CommandBufferStatusNotEnqueued ||
-     st==MTL::CommandBufferStatusEnqueued ||
-     st==MTL::CommandBufferStatusCommitted)
+  if(st != MTL::CommandBufferStatusCompleted && st != MTL::CommandBufferStatusError)
     return;
-
-  if(st==MTL::CommandBufferStatusCompleted) {
-    t.status.store(st);
-    timeline.cond.notify_all();
-    return;
-    }
 
   std::lock_guard<std::mutex> guard(timeline.sync);
-  t.status = st;
-  t.error  = err;
-  if(st==MTL::CommandBufferStatusError) {
+  t.error = err;
+  if(st == MTL::CommandBufferStatusError && desc != nullptr) {
     try {
       t.errorStr = desc->description()->cString(NS::UTF8StringEncoding);
       t.errorLog.clear();
@@ -191,6 +182,7 @@ void MtDevice::signalFence(MtFence& t, MTL::CommandBufferStatus st, MTL::Command
       // fail to coller error string. Oh well...
       }
     }
+  t.status.store(st);
   timeline.cond.notify_all();
   }
 
@@ -202,6 +194,22 @@ void MtDevice::handleError(NS::Error *err) {
   Log::d("NSError: \"",e,"\"");
 #endif
   throw DeviceLostException();
+  }
+
+void MtDevice::waitForCompletion(MTL::CommandBuffer& cmd) {
+  cmd.waitUntilCompleted();
+  if(cmd.status() == MTL::CommandBufferStatusCompleted)
+    return;
+
+  auto err = cmd.error();
+  if(err == nullptr)
+    throw DeviceLostException();
+  const auto code = MTL::CommandBufferError(err->code());
+  if(code == MTL::CommandBufferErrorOutOfMemory)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
+  if(code == MTL::CommandBufferErrorTimeout)
+    throw DeviceHangException();
+  throw DeviceLostException(err->localizedDescription()->utf8String());
   }
 
 void MtDevice::deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev) {

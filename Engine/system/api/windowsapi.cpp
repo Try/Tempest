@@ -129,8 +129,8 @@ WindowsApi::WindowsApi() {
   winClass.style         = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
   winClass.lpfnWndProc   = Private::wProc;
   winClass.hInstance     = GetModuleHandle(nullptr);
-  winClass.hIcon         = LoadIcon( GetModuleHandle(nullptr), LPCTSTR(MAKEINTRESOURCE(32512)) );
-  winClass.hIconSm       = LoadIcon( GetModuleHandle(nullptr), LPCTSTR(MAKEINTRESOURCE(32512)) );
+  winClass.hIcon         = LoadIcon(GetModuleHandle(nullptr), IDI_APPLICATION);
+  winClass.hIconSm       = LoadIcon(GetModuleHandle(nullptr), IDI_APPLICATION);
   winClass.hCursor       = nullptr; // LoadCursor(nullptr, IDC_ARROW);
   winClass.hbrBackground = nullptr; // (HBRUSH)GetStockObject(BLACK_BRUSH);
   winClass.lpszMenuName  = nullptr;
@@ -255,7 +255,7 @@ void WindowsApi::implProcessEvents(SystemApi::AppCallBack& cb) {
     if(!rendered) {
       uint64_t wait = std::min<uint64_t>(cb.timeToTimer(), 16);
       if(wait>0)
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, wait, QS_ALLINPUT);
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, DWORD(wait), QS_ALLINPUT);
       }
     }
   }
@@ -419,7 +419,7 @@ long long WindowsApi::windowProc(void *_hWnd, uint32_t msg, const unsigned long 
         }
 
       SetCursor(SystemApi::cursorShape(*cb));
-      if(wParam==WA_INACTIVE) {
+      if(LOWORD(wParam) == WA_INACTIVE) {
         FocusEvent e(false, Event::UnknownReason);
         SystemApi::dispatchFocus(*cb, e);
         } else {

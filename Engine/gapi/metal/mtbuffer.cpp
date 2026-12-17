@@ -56,15 +56,19 @@ void MtBuffer::update(const void *data, size_t off, size_t size) {
   auto pool = NsPtr<NS::AutoreleasePool>::init();
   MTL::ResourceOptions opt   = MTL::ResourceStorageModeShared | MTL::ResourceCPUCacheModeWriteCombined;
   auto                 stage = NsPtr<MTL::Buffer>(dev->impl->newBuffer(size,opt));
+  if(stage == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
   std::memcpy(stage->contents(), data, size);
 
   auto cmd = dev->queue->commandBuffer();
+  mtAssert(cmd);
   auto enc = cmd->blitCommandEncoder();
+  mtAssert(enc);
   enc->copyFromBuffer(stage.get(),0, impl.get(),off, size);
   enc->endEncoding();
   cmd->commit();
   // TODO: implement proper upload engine
-  cmd->waitUntilCompleted();
+  MtDevice::waitForCompletion(*cmd);
   }
 
 void MtBuffer::read(void *data, size_t off, size_t size) {
@@ -73,13 +77,18 @@ void MtBuffer::read(void *data, size_t off, size_t size) {
   MTL::ResourceOptions opt   = MTL::ResourceStorageModeShared | MTL::ResourceCPUCacheModeDefaultCache |
                                MTL::ResourceHazardTrackingModeTracked;
   auto                 stage = NsPtr<MTL::Buffer>(dev->impl->newBuffer(size,opt));
+  if(stage == nullptr)
+    throw std::system_error(GraphicsErrc::OutOfVideoMemory);
+
   auto cmd = dev->queue->commandBuffer();
+  mtAssert(cmd);
   auto enc = cmd->blitCommandEncoder();
+  mtAssert(enc);
   enc->copyFromBuffer(impl.get(),off,stage.get(),0, size);
   enc->endEncoding();
   cmd->commit();
 
-  cmd->waitUntilCompleted();
+  MtDevice::waitForCompletion(*cmd);
   std::memcpy(data,stage->contents(),size);
   }
 

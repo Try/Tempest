@@ -41,6 +41,27 @@ static const uint keyTable[26]={
   };
 
 static std::atomic_bool isRunning{true};
+static std::atomic_bool isWakePosted{false};
+static const short wakeEventSubtype = 0x7e57;
+
+// Wakes the main thread from nextEventMatchingMask in implProcessEvents. Safe to call from any thread.
+static void postWakeEvent() {
+  bool f = false;
+  if(!isWakePosted.compare_exchange_strong(f, true))
+    return;
+  @autoreleasepool {
+    NSEvent* evt = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                                      location:NSZeroPoint
+                                 modifierFlags:0
+                                     timestamp:0
+                                  windowNumber:0
+                                       context:nil
+                                       subtype:wakeEventSubtype
+                                         data1:0
+                                         data2:0];
+    [NSApp postEvent:evt atStart:NO];
+    }
+  }
 
 __attribute__((annotate("returns_localized_nsstring")))
 static inline NSString * _Nonnull UnlocalizedString(NSString * _Nonnull s) { return s; }
@@ -208,6 +229,7 @@ void Detail::ImplMacOSApi::onDidResignKey(void* hwnd, void* w) {
   @public Tempest::Window* owner;
   @public CVDisplayLinkRef displayLink;
   @public std::atomic_bool hasPendingFrame;
+  @public bool             isVisible;
   }
 - (void)dispatchRenderer;
 @end
@@ -224,6 +246,8 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
   dispatch_async(dispatch_get_main_queue(), ^{
                  [self dispatchRenderer];
                  });
+  // the block runs while the main thread waits in implProcessEvents; the event makes the wait return afterwards
+  postWakeEvent();
   return kCVReturnSuccess;
   }
 
@@ -235,6 +259,7 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
   CVDisplayLinkCreateWithActiveCGDisplays(&displayLink);
   CVDisplayLinkSetOutputCallback(displayLink, &displayLinkCallback, (__bridge void*)self);
   CVDisplayLinkStart(displayLink);
+  isVisible = true;
   return self;
   }
 
@@ -260,6 +285,19 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef /*displayLink*/,
 - (void)windowDidResize:(NSNotification*)notification {
   NSWindow* wnd  = [notification object];
   Detail::ImplMacOSApi::onDidResize(owner,wnd);
+  }
+
+- (void)windowDidChangeOcclusionState:(NSNotification*)notification {
+  NSWindow*  wnd = [notification object];
+  const bool vis = (wnd.occlusionState & NSWindowOcclusionStateVisible) != 0;
+  if(vis == isVisible)
+    return;
+  isVisible = vis;
+  // Save power like IsIconic on Windows: don't render while the window is minimized, hidden or covered.
+  if(vis)
+    CVDisplayLinkStart(displayLink);
+  else
+    CVDisplayLinkStop(displayLink);
   }
 
 - (void)dispatchRenderer{
@@ -400,6 +438,7 @@ void MacOSApi::implDestroyWindow(SystemApi::Window *w) {
 
 void MacOSApi::implExit() {
   ::isRunning.store(false);
+  postWakeEvent();
   }
 
 Tempest::Rect MacOSApi::implWindowClientRect(SystemApi::Window *w) {
@@ -471,32 +510,34 @@ int MacOSApi::implExec(SystemApi::AppCallBack &cb) {
   }
 
 void MacOSApi::implProcessEvents(SystemApi::AppCallBack& app) {
-  if(!::isRunning.load())
-    return;
-  if(!app.onTimer())
-    std::this_thread::yield();
-  if(!::isRunning.load())
-    return;
+  // Timers run here rather than in implExec, so they keep firing inside nested loops such as Dialog::exec.
+  app.onTimer();
 
-  NSEvent* evt = [NSApp nextEventMatchingMask: NSEventMaskAny
-                 untilDate: nil
-                 inMode: NSDefaultRunLoopMode
-                 dequeue: YES];
-  if(evt==nil)
+  // Sleep until an event arrives or the next timer is due. A visible window's display link wakes this every frame;
+  // while all windows are hidden, the display links are stopped and nothing wakes it.
+  const uint64_t wait = app.timeToTimer();
+  NSDate*        until =
+      (wait == std::numeric_limits<uint64_t>::max() ? [NSDate distantFuture]
+                                                    : [NSDate dateWithTimeIntervalSinceNow:double(wait) / 1000.0]);
+  NSEvent* evt = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:until inMode:NSDefaultRunLoopMode dequeue:YES];
+  if(evt == nil)
     return;
   NSEventType type = [evt type];
   NSWindow*   wnd  = evt.window;
 
+  if(type==NSEventTypeApplicationDefined && evt.subtype==wakeEventSubtype) {
+    isWakePosted.store(false);
+    return;
+    }
+
   if(wnd==nil) {
     [NSApp sendEvent: evt];
-    std::this_thread::yield();
     return;
     }
 
   id<NSWindowDelegate> d = wnd.delegate;
   if(![d isKindOfClass:[TempestWindowDelegate class]]) {
     [NSApp sendEvent: evt];
-    std::this_thread::yield();
     return;
     }
 

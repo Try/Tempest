@@ -7,8 +7,10 @@
 namespace Tempest {
 
 class ControllerApi final {
-  public:
+  private:
     static std::vector<GameController> controllers();
+
+  friend class Application;
   };
 
 }

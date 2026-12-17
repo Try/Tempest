@@ -10,7 +10,7 @@ using namespace Tempest;
 using namespace Tempest::Detail;
 
 VPushDescriptor::DescPool::DescPool(VDevice &dev) {
-  impl = dev.descPool.allocPool();
+  impl = dev.descPool.allocPool(remaining);
   }
 
 VPushDescriptor::ResPool::ResPool(VDevice &dev, uint32_t size) {
@@ -49,11 +49,30 @@ void VPushDescriptor::onNextCmdChunk() {
   lastSmpHeap = nullptr;
   }
 
-VkDescriptorSet VPushDescriptor::allocSet(const VkDescriptorSetLayout dLayout) {
-  if(descPool.empty())
-    descPool.emplace_back(DescPool(dev));
+VkDescriptorSet VPushDescriptor::allocSet(const LayoutDesc& lay) {
+  const auto dLayout       = dev.setLayouts.findLayout(lay);
+  const bool trackCapacity = !dev.props.hasPoolOutOfMemory;
 
+  VkResult ret = VK_SUCCESS;
   for(int i=0; i<2; ++i) {
+    const bool fresh = (i!=0 || descPool.empty());
+    if(fresh)
+      descPool.emplace_back(dev);
+
+    VPoolCache::PoolCapacity remaining;
+    if(trackCapacity) {
+      // Vulkan 1.0 without maintenance1 requires enough space before allocating.
+      remaining = descPool.back().remaining;
+      if(!remaining.consume(lay)) {
+        if(fresh)
+          vkAssert(VK_ERROR_OUT_OF_POOL_MEMORY);
+        descPool.emplace_back(dev);
+        remaining = descPool.back().remaining;
+        if(!remaining.consume(lay))
+          vkAssert(VK_ERROR_OUT_OF_POOL_MEMORY);
+        }
+      }
+
     VkDescriptorSetAllocateInfo allocInfo = {};
     allocInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocInfo.descriptorPool     = descPool.back().impl;
@@ -61,21 +80,16 @@ VkDescriptorSet VPushDescriptor::allocSet(const VkDescriptorSetLayout dLayout) {
     allocInfo.pSetLayouts        = &dLayout;
 
     VkDescriptorSet desc = VK_NULL_HANDLE;
-    VkResult        ret  = vkAllocateDescriptorSets(dev.device.impl, &allocInfo, &desc);
-    if(ret==VK_ERROR_FRAGMENTED_POOL || ret==VK_ERROR_OUT_OF_POOL_MEMORY) {
-      descPool.emplace_back(DescPool(dev));
+    ret = vkAllocateDescriptorSets(dev.device.impl, &allocInfo, &desc);
+    if(ret==VK_ERROR_FRAGMENTED_POOL || ret==VK_ERROR_OUT_OF_POOL_MEMORY)
       continue;
-      }
     vkAssert(ret);
+    if(trackCapacity)
+      descPool.back().remaining = remaining;
     return desc;
     }
-  vkAssert(VK_ERROR_OUT_OF_HOST_MEMORY);
+  vkAssert(ret);
   return VK_NULL_HANDLE;
-  }
-
-VkDescriptorSet VPushDescriptor::allocSet(const LayoutDesc& lay) {
-  auto lt = dev.setLayouts.findLayout(lay);
-  return allocSet(lt);
   }
 
 uint32_t VPushDescriptor::allocHeap(VkCommandBuffer cmd, const uint32_t sz, const uint32_t step) {

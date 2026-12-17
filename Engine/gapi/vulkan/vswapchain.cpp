@@ -8,7 +8,9 @@
 
 #include "vdevice.h"
 
-#if defined(__UNIX__)
+#if defined(__ANDROID__)
+#include "system/api/androidapi.h"
+#elif defined(__UNIX__)
 #include "system/api/x11api.h"
 #include "system/api/waylandapi.h"
 #endif
@@ -36,6 +38,12 @@
 
 using namespace Tempest;
 using namespace Tempest::Detail;
+
+#if defined(__ANDROID__)
+void VSwapchain::WindowRelease::operator()(ANativeWindow* w) const noexcept {
+  ANativeWindow_release(w);
+  }
+#endif
 
 static VkResult VKAPI_CALL vkxRevertFence(VkDevice device, VkFence* pFence) {
   // HACK: revert fence state to signaled
@@ -273,7 +281,7 @@ VkResult VSwapchain::createSurface(VkInstance instance, void* hwnd, VkSurfaceKHR
 #elif defined(__ANDROID__)
   VkAndroidSurfaceCreateInfoKHR createInfo = {};
   createInfo.sType  = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
-  createInfo.window = reinterpret_cast<ANativeWindow*>(hwnd);
+  createInfo.window = AndroidApi::nativeWindow(reinterpret_cast<SystemApi::Window*>(hwnd));
   return vkCreateAndroidSurfaceKHR(instance,&createInfo,nullptr,pSurface);
 #elif defined(__UNIX__)
 #if defined(TEMPEST_BUILD_WAYLAND)
@@ -310,7 +318,6 @@ void VSwapchain::cleanupSwapchain() noexcept {
   aquireSem    = SemaphoreList();
   presentSem   = SemaphoreList();
   imageList    = ImageList();
-  sync.clear();
 
   if(swapChain!=VK_NULL_HANDLE)
     vkDestroySwapchainKHR(device.device.impl,swapChain,nullptr);
@@ -326,6 +333,9 @@ void VSwapchain::cleanupSurface() noexcept {
   if(surface!=VK_NULL_HANDLE)
     vkDestroySurfaceKHR(device.instance,surface,nullptr);
   surface = VK_NULL_HANDLE;
+#if defined(__ANDROID__)
+  window.reset();
+#endif
   }
 
 void VSwapchain::reset() {
@@ -341,11 +351,22 @@ void VSwapchain::cleanup() noexcept {
 VkSurfaceKHR VSwapchain::createSurface(VkInstance instance, void* hwnd) {
   if(hwnd==nullptr)
     return VK_NULL_HANDLE;
+#if defined(__ANDROID__)
+  // NativeActivity gives a new window after the activity was hidden
+  if(window.get()!=AndroidApi::nativeWindow(this->hwnd))
+    cleanupSurface();
+#endif
   if(surface!=VK_NULL_HANDLE)
     return surface;
   VkSurfaceKHR ret = VK_NULL_HANDLE;
   if(createSurface(instance, hwnd, &ret)!=VK_SUCCESS)
     throw std::system_error(Tempest::GraphicsErrc::NoDevice);
+#if defined(__ANDROID__)
+  // The reference keeps the old window alive, so its replacement can't get the same address
+  ANativeWindow* current = AndroidApi::nativeWindow(this->hwnd);
+  ANativeWindow_acquire(current);
+  window.reset(current);
+#endif
   return ret;
   }
 
@@ -401,8 +422,9 @@ VkResult VSwapchain::createSwapchain(VDevice& device, const SwapChainSupport& sw
   createInfo.imageUsage       = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
   createInfo.imageUsage      &= swapChainSupport.capabilities.supportedUsageFlags;
 
+  const uint32_t qidx[] = {device.graphicsQueue->family, device.presentQueue->family};
+
   if(device.graphicsQueue!=device.presentQueue) {
-    const uint32_t qidx[]  = {device.graphicsQueue->family,device.presentQueue->family};
     createInfo.imageSharingMode      = VK_SHARING_MODE_CONCURRENT;
     createInfo.queueFamilyIndexCount = 2;
     createInfo.pQueueFamilyIndices   = qidx;
@@ -427,14 +449,14 @@ VkResult VSwapchain::createSwapchain(VDevice& device, const SwapChainSupport& sw
 
   imageList = ImageList(device, swapChain, swapChainImageFormat);
 
-  sync.resize(imageList.size());
-
   aquireFence  = FenceList(device.device.impl,     imageList.size());
   presentFence = FenceList(device.device.impl,     imageList.size());
   presentSem   = SemaphoreList(device.device.impl, imageList.size());
   aquireSem    = SemaphoreList(device.device.impl, imageList.size());
 
-  return implAcquireNextImage();
+  currentSyncState = SyncState::S_Idle;
+
+  return VK_SUCCESS;
   }
 
 VkSurfaceFormatKHR VSwapchain::findSwapSurfaceFormat(const std::vector<VkSurfaceFormatKHR>& availableFormats) const {
@@ -534,34 +556,62 @@ bool VSwapchain::isSwapchainLost(VkResult code) const {
   return code==VK_ERROR_OUT_OF_DATE_KHR;
   }
 
-void VSwapchain::acquireNextImage() {
-  VkResult code = implAcquireNextImage();
+AbstractGraphicsApi::Texture* VSwapchain::currentBackBuffer(uint64_t timeoutMs) {
+  if(currentSyncState == SyncState::S_Idle) {
+#if defined(__ANDROID__)
+    // Drivers may keep presenting to a window Android has already replaced
+    if(window.get()!=AndroidApi::nativeWindow(hwnd))
+      throw SwapchainSuboptimal();
+#endif
+    const uint64_t maxMs   = std::numeric_limits<uint64_t>::max() / 1000000;
+    const uint64_t timeout = timeoutMs < maxMs ? timeoutMs * 1000000 : std::numeric_limits<uint64_t>::max();
+    const VkResult code    = implAcquireNextImage(timeout);
+    if(code == VK_TIMEOUT || code == VK_NOT_READY)
+      return nullptr;
+    if(code==VK_ERROR_DEVICE_LOST || code==VK_ERROR_SURFACE_LOST_KHR)
+      vkAssert(code);
+    if(isSwapchainLost(code))
+      throw SwapchainSuboptimal();
+    currentSyncState = SyncState::S_Aquired;
+    }
 
-  if(isSwapchainLost(code))
-    throw SwapchainSuboptimal();
-
-  vkAssert(code);
+  currentAtt.impl      = imageList.images[imgIndex];
+  currentAtt.imgView   = imageList.views [imgIndex];
+  currentAtt.format    = format();
+  currentAtt.nonUniqId = NonUniqResId(0x1);
+  currentAtt.owner     = this;
+  return &currentAtt;
   }
 
-uint32_t VSwapchain::currentBackBufferIndex() {
-  return imgIndex;
+VkSemaphore VSwapchain::aquireSemaphore() {
+  //NOTE: commandbuffer submisson from different threads may cause race here in theory
+  std::lock_guard<SpinLock> guard(sync);
+  if(currentSyncState == SyncState::S_Aquired) {
+    currentSyncState = SyncState::S_Draw;
+    return aquireSem[frameId];
+    }
+  return VK_NULL_HANDLE;
   }
 
-VkResult VSwapchain::implAcquireNextImage() {
-  auto     dev  = device.device.impl;
-  auto&    slot = sync[frameId];
+VkResult VSwapchain::implAcquireNextImage(uint64_t timeout) {
+  auto dev = device.device.impl;
 
-  vkWaitForFences(dev, 1, &aquireFence[frameId], VK_TRUE, std::numeric_limits<uint64_t>::max());
+  const uint64_t start = Application::tickCount();
+  const VkFence  fences[2] = {aquireFence[frameId], presentFence[frameId]};
+  // We need to wait for any command-buffer that may reference aquireSem[] in the past
+  if(vkWaitForFences(dev, 2, fences, VK_TRUE, timeout) == VK_TIMEOUT)
+    return VK_TIMEOUT;
   vkResetFences(dev, 1, &aquireFence[frameId]);
 
-  // We need to wait for any command-buffer that may reference aquireSem[] in the past
-  vkWaitForFences(dev, 1, &presentFence[frameId], VK_TRUE, std::numeric_limits<uint64_t>::max());
-  vkResetFences(dev, 1, &presentFence[frameId]);
+  if(timeout != std::numeric_limits<uint64_t>::max()) {
+    const uint64_t spent = (Application::tickCount() - start) * 1000000;
+    timeout              = spent < timeout ? timeout - spent : 0;
+    }
 
   uint32_t id   = uint32_t(-1);
   VkResult code = vkAcquireNextImageDBG(device.device.impl,
                                         swapChain,
-                                        std::numeric_limits<uint64_t>::max(),
+                                        timeout,
                                         aquireSem[frameId],
                                         aquireFence[frameId],
                                         &id);
@@ -572,20 +622,19 @@ VkResult VSwapchain::implAcquireNextImage() {
       std::terminate(); // unrecoverable
     return code;
     }
+  // presentFence is reset only once an image is acquired: a failed acquire leaves it signaled for the next one
+  vkResetFences(dev, 1, &presentFence[frameId]);
 
-  imgIndex     = id;
-  slot.state   = S_Pending;
-  slot.imgId   = id;
-  slot.acquire = aquireSem[frameId];
-
+  imgIndex = id;
   return code;
   }
 
 void VSwapchain::present() {
-  auto& slot = sync[frameId];
-  auto& pf   = presentFence[frameId];
-  auto  ps   = presentSem  [imgIndex];
-  if(slot.state==S_Pending) {
+  assert(currentSyncState==Detail::VSwapchain::S_Draw || currentSyncState==S_Aquired);
+
+  auto& pf = presentFence[frameId];
+  auto  ps = presentSem  [imgIndex];
+  if(currentSyncState==S_Aquired) {
     // empty frame with no command buffer. TODO: test
     ps = aquireSem[frameId];
     }
@@ -598,14 +647,14 @@ void VSwapchain::present() {
 
     VkSubmitInfo2KHR submitInfo = {};
     submitInfo.sType                    = VK_STRUCTURE_TYPE_SUBMIT_INFO_2_KHR;
-    submitInfo.signalSemaphoreInfoCount = 1;
+    submitInfo.signalSemaphoreInfoCount = (currentSyncState==S_Draw) ? 1 : 0;
     submitInfo.pSignalSemaphoreInfos    = &signal;
 
     device.graphicsQueue->submit(1, &submitInfo, pf, device.vkQueueSubmit2);
     } else {
     VkSubmitInfo submitInfo = {};
     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.signalSemaphoreCount = (currentSyncState==S_Draw) ? 1 : 0;
     submitInfo.pSignalSemaphores    = &ps;
     device.graphicsQueue->submit(1, &submitInfo, pf);
     }
@@ -618,10 +667,8 @@ void VSwapchain::present() {
   presentInfo.pSwapchains        = &swapChain;
   presentInfo.pImageIndices      = &imgIndex;
 
-  frameId      = (frameId + 1)%imageList.size();
-  slot.state   = S_Idle;
-  slot.imgId   = uint32_t(-1);
-  slot.acquire = VK_NULL_HANDLE;
+  frameId          = (frameId + 1)%imageList.size();
+  currentSyncState = S_Idle;
 
   auto tx = Application::tickCount();
   VkResult code = device.presentQueue->present(presentInfo);
@@ -637,8 +684,6 @@ void VSwapchain::present() {
     }
   //Log::i("vkQueuePresentKHR[",imgIndex,"] = ", tx);
   Detail::vkAssert(code);
-
-  acquireNextImage();
   }
 
 #endif

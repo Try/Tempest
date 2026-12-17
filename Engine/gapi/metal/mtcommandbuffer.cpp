@@ -70,8 +70,7 @@ void MtCommandBuffer::reset() {
   desc->setRetainedReferences(false);
   desc->setErrorOptions(MTL::CommandBufferErrorOptionEncoderExecutionStatus);
 
-  impl = NsPtr<MTL::CommandBuffer>(device.queue->commandBuffer(desc.get()));
-  impl->retain();
+  impl = NsPtr<MTL::CommandBuffer>::retain(device.queue->commandBuffer(desc.get()));
   }
 
 void MtCommandBuffer::beginRendering(const FrameBufferDesc& fbo, size_t fboSize, uint32_t width, uint32_t height) {
@@ -82,7 +81,7 @@ void MtCommandBuffer::beginRendering(const FrameBufferDesc& fbo, size_t fboSize,
   auto desc = NsPtr<MTL::RenderPassDescriptor>::init();
   for(size_t i=0; i<fboSize; ++i) {
     auto& dx = fbo.desc[i];
-    if(dx.zbuffer!=nullptr) {
+    if(isDepthFormat(fbo.frm[i])) {
       auto& t = *reinterpret_cast<MtTexture*>(fbo.att[i]);
       desc->depthAttachment()->setTexture    (t.impl.get());
       desc->depthAttachment()->setLoadAction (mkLoadOp (dx.load));
@@ -92,10 +91,10 @@ void MtCommandBuffer::beginRendering(const FrameBufferDesc& fbo, size_t fboSize,
       continue;
       }
     auto clr = desc->colorAttachments()->object(i);
-    if(fbo.sw[i]!=nullptr) {
-      auto& s = *reinterpret_cast<MtSwapchain*>(fbo.sw[i]);
-      clr->setTexture(s.img[fbo.imgId[i]].tex.get());
-      curFbo.colorFormat[curFbo.numColors] = s.format();
+    if(fbo.frm[i]==TextureFormat::Undefined) {
+      auto& t = *reinterpret_cast<MtTextureSwapcain*>(fbo.att[i]);
+      clr->setTexture(t.swImpl);
+      curFbo.colorFormat[curFbo.numColors] = t.format;
       } else {
       auto& t = *reinterpret_cast<MtTexture*>(fbo.att[i]);
       clr->setTexture(t.impl.get());
@@ -163,28 +162,25 @@ void MtCommandBuffer::setEncoder(MtCommandBuffer::EncType e, MTL::RenderPassDesc
     case E_Draw: {
       if(encDraw!=nullptr) {
         if(isDbgRegion) {
-          encBlit->popDebugGroup();
+          encDraw->popDebugGroup();
           isDbgRegion = false;
           }
         encDraw->endEncoding();
         encDraw = NsPtr<MTL::RenderCommandEncoder>();
         }
-      encDraw = NsPtr<MTL::RenderCommandEncoder>(impl->renderCommandEncoder(desc));
-      encDraw->retain();
+      encDraw = NsPtr<MTL::RenderCommandEncoder>::retain(impl->renderCommandEncoder(desc));
       break;
       }
     case E_Comp: {
       if(encComp!=nullptr)
         return;
-      encComp = NsPtr<MTL::ComputeCommandEncoder>(impl->computeCommandEncoder());
-      encComp->retain();
+      encComp = NsPtr<MTL::ComputeCommandEncoder>::retain(impl->computeCommandEncoder());
       break;
       }
     case E_Blit: {
       if(encBlit!=nullptr)
         return;
-      encBlit = NsPtr<MTL::BlitCommandEncoder>(impl->blitCommandEncoder());
-      encBlit->retain();
+      encBlit = NsPtr<MTL::BlitCommandEncoder>::retain(impl->blitCommandEncoder());
       break;
       }
     }

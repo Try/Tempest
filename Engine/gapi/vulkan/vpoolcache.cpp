@@ -4,6 +4,7 @@
 #include "vdevice.h"
 #include "vdescriptorarray.h"
 
+#include <algorithm>
 #include <bit>
 
 using namespace Tempest;
@@ -21,6 +22,34 @@ static void addPoolSize(VkDescriptorPoolSize *p, size_t &sz, uint32_t cnt, VkDes
   sz++;
   }
 
+static bool matchesActive(const Bindings& a, const Bindings& b, uint32_t active) {
+  if(((a.array ^ b.array) & active)!=0)
+    return false;
+  for(uint32_t mask = active; mask!=0;) {
+    const int i = std::countr_zero(mask);
+    mask ^= (1u << i);
+    if(a.data[i]!=b.data[i] || a.smp[i]!=b.smp[i] || a.map[i]!=b.map[i] || a.offset[i]!=b.offset[i])
+      return false;
+    }
+  return true;
+  }
+
+
+VPoolCache::Shared::Shared(VPoolCache& owner, const LayoutDesc& lx, VkDescriptorSetLayout dLay) : owner(owner) {
+  try {
+    pool = owner.allocPool(lx);
+    set  = owner.allocDescSet(pool, dLay);
+    }
+  catch(...) {
+    if(pool!=VK_NULL_HANDLE)
+      vkDestroyDescriptorPool(owner.dev.device.impl, pool, nullptr);
+    throw;
+    }
+  }
+
+VPoolCache::Shared::~Shared() {
+  vkDestroyDescriptorPool(owner.dev.device.impl, pool, nullptr);
+  }
 
 VPoolCache::VPoolCache(VDevice& dev)
   : dev(dev) {
@@ -62,24 +91,35 @@ void VPoolCache::notifyDestroy(const AbstractGraphicsApi::NoCopy* res) {
       ++i;
       continue;
       }
-    vkDestroyDescriptorPool(dev.device.impl, d.pool, nullptr);
     d = std::move(descriptors.back());
     descriptors.pop_back();
     }
   }
 
-VkDescriptorPool VPoolCache::allocPool() {
-  {
-    std::lock_guard<std::mutex> guard(sync);
-    if(cache.size()>0) {
-      auto ret = cache.back();
-      cache.pop_back();
-      return ret;
-      }
+bool VPoolCache::PoolCapacity::consume(const LayoutDesc& layout) {
+  if(sets==0)
+    return false;
+
+  const auto end = descriptors + count;
+  for(size_t i=0; i<MaxBindings; ++i) {
+    if((layout.active & (1u << i))==0 || layout.bindings[i]==ShaderReflection::Count)
+      continue;
+
+    const auto type = nativeFormat(layout.bindings[i]);
+    const auto need = std::max<uint32_t>(1, layout.count[i]);
+    auto*      slot = std::find_if(descriptors, end, [type](const VkDescriptorPoolSize& size) {
+      return size.type==type;
+      });
+    if(slot==end || slot->descriptorCount<need)
+      return false;
+    slot->descriptorCount -= need;
+    }
+  --sets;
+  return true;
   }
 
-  VkDescriptorPoolSize poolSize[int(ShaderReflection::Class::Count)] = {};
-  size_t               pSize   = 0;
+VkDescriptorPool VPoolCache::allocPool(PoolCapacity& capacity) {
+  capacity = {};
 
   const uint32_t maxResources = 8096;
   const uint32_t maxSamplers  = 1024;
@@ -89,8 +129,7 @@ VkDescriptorPool VPoolCache::allocPool() {
       continue;
     if(i==ShaderReflection::Tlas && !dev.props.raytracing.rayQuery)
       continue;
-    auto& sz = poolSize[pSize];
-    ++pSize;
+    VkDescriptorPoolSize sz = {};
 
     switch(ShaderReflection::Class(i)) {
       case ShaderReflection::Ubo: {
@@ -137,14 +176,26 @@ VkDescriptorPool VPoolCache::allocPool() {
       case ShaderReflection::Push:    break;
       case ShaderReflection::Count:   break;
       }
+
+    addPoolSize(capacity.descriptors, capacity.count, sz.descriptorCount, sz.type);
     }
+  capacity.sets = std::max(maxResources, maxSamplers);
+
+  {
+    std::lock_guard<std::mutex> guard(sync);
+    if(!cache.empty()) {
+      auto ret = cache.back();
+      cache.pop_back();
+      return ret;
+      }
+  }
 
   VkDescriptorPoolCreateInfo poolInfo = {};
   poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-  poolInfo.maxSets       = std::max(maxResources, maxSamplers);
+  poolInfo.maxSets       = capacity.sets;
   poolInfo.flags         = 0;
-  poolInfo.poolSizeCount = uint32_t(pSize);
-  poolInfo.pPoolSizes    = poolSize;
+  poolInfo.poolSizeCount = uint32_t(capacity.count);
+  poolInfo.pPoolSizes    = capacity.descriptors;
 
   VkDescriptorPool ret = VK_NULL_HANDLE;
   vkAssert(vkCreateDescriptorPool(dev.device.impl, &poolInfo, nullptr, &ret));
@@ -219,10 +270,7 @@ VkDescriptorSet VPoolCache::allocDescSet(VkDescriptorPool pool, VkDescriptorSetL
   VkDevice        dev  = this->dev.device.impl;
   VkDescriptorSet desc = VK_NULL_HANDLE;
   VkResult        ret  = vkAllocateDescriptorSets(dev,&allocInfo,&desc);
-  if(ret==VK_ERROR_FRAGMENTED_POOL)
-    return VK_NULL_HANDLE;
-  if(ret!=VK_SUCCESS)
-    return VK_NULL_HANDLE;
+  vkAssert(ret);
   return desc;
   }
 
@@ -240,10 +288,24 @@ VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc
   ret.pLay = dev.psoLayouts.findLayout(pb, ret.dLay);
 
   std::lock_guard<std::mutex> guard(sync);
-  for(auto& i:descriptors) {
-    if(i.dLay!=ret.dLay || i.bindings!=binding)
+  for(size_t i = descriptors.size(); i-->0;) {
+    auto& d = descriptors[i];
+    if(d.dLay!=ret.dLay || d.bindings!=binding)
       continue;
-    ret.set = i.set;
+    ret.set = d.ptr->set;
+    return ret;
+    }
+
+  for(size_t i = descriptors.size(); i-->0;) {
+    auto& d = descriptors[i];
+    if(d.dLay!=ret.dLay || !matchesActive(d.bindings, binding, layout.active))
+      continue;
+    auto  ptr     = d.ptr;
+    auto& desc    = descriptors.emplace_back();
+    desc.dLay     = ret.dLay;
+    desc.bindings = binding;
+    desc.ptr      = ptr;
+    ret.set       = desc.ptr->set;
     return ret;
     }
 
@@ -251,18 +313,15 @@ VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc
   try {
     desc.dLay     = ret.dLay;
     desc.bindings = binding;
-    desc.pool     = allocPool(lx);
-    desc.set      = allocDescSet(desc.pool, ret.dLay);
-    initDescriptorSet(desc.set, binding, lx);
+    desc.ptr      = std::make_shared<Shared>(*this, lx, ret.dLay);
+    initDescriptorSet(desc.ptr->set, binding, lx);
     }
   catch(...) {
-    if(desc.pool!=VK_NULL_HANDLE)
-      vkDestroyDescriptorPool(dev.device.impl, desc.pool, nullptr);
     descriptors.pop_back();
     throw;
     }
 
-  ret.set  = desc.set;
+  ret.set = desc.ptr->set;
   return ret;
   }
 

@@ -264,7 +264,7 @@ void Style::draw(Painter &p, const TextModel &text, Style::TextElement e,
   const Rect    sc  = p.scissor();
   const Font&   fnt = text.font();
 
-  p.setScissor(sc.intersected(Rect(m.left, 0, r.w-m.xMargin(), r.h)));
+  p.setScissor(sc.intersected(Rect(r.x+m.left, r.y, std::max(0, r.w-m.xMargin()), r.h)));
 
   const Sprite& icon = iconSprite(extra.icon,st,r);
   int dX = 0;
@@ -272,9 +272,9 @@ void Style::draw(Painter &p, const TextModel &text, Style::TextElement e,
   if(!icon.size().isEmpty() && e!=Style::TE_MenuText2) {
     p.setBrush(icon);
     if( text.isEmpty() ) {
-      p.drawRect( (r.w-icon.w())/2, (r.h-icon.h())/2, icon.w(), icon.h() );
+      p.drawRect( r.x+(r.w-icon.w())/2, r.y+(r.h-icon.h())/2, icon.w(), icon.h() );
       } else {
-        p.drawRect( m.left, (r.h-icon.h())/2, icon.w(), icon.h() );
+        p.drawRect( r.x+m.left, r.y+(r.h-icon.h())/2, icon.w(), icon.h() );
       dX=icon.w();
       }
     }
@@ -307,6 +307,9 @@ void Style::draw(Painter &p, const TextModel &text, Style::TextElement e,
     } else {
     at = { m.left, fntSz+m.top };
     }
+
+  at.x += r.x;
+  at.y += r.y;
 
   if(st.focus && extra.selectionStart==extra.selectionEnd) {
     if((Application::tickCount()/cursorFlashTime)%2)
