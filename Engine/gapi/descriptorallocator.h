@@ -90,7 +90,7 @@ class DescriptorAllocator {
       };
 
     Allocation rawAlloc(uint32_t num) {
-      const uint32_t allocSize = num*provider.elementSize;
+      const uint32_t allocSize = num * provider.elementSize;
 
       for(size_t i=0; i<rgn.size(); ++i) {
         auto& r = rgn[i];
@@ -106,7 +106,9 @@ class DescriptorAllocator {
 
       // realloc heap
       auto prevSize = provider.size();
-      auto size     = std::max(prevSize, provider.reserveSize) + allocSize;
+      auto reserve  = ((provider.reserveSize + provider.elementSize - 1) / provider.elementSize) * provider.elementSize;
+
+      auto size     = std::max(prevSize, reserve) + allocSize;
       if(size > provider.maxSize)
         throw std::bad_alloc();
 #if 1
