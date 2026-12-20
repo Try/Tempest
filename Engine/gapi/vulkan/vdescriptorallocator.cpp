@@ -19,9 +19,9 @@ void VDescriptorAllocator::Provider::realloc(uint32_t size) {
   memory.handler->flush();
 
   auto& props   = dev->props;
-  auto  elSize  = props.resourceDescriptorSize;
-  auto  reserve = ((props.resourceHeapReserve + elSize - 1) / elSize) * elSize;
-  std::memcpy(next.handler->hptr+reserve, memory.handler->hptr+reserve, memory.handler->size()-reserve);
+  auto  elSize  = elementSize;
+  auto  reserve = ((reserveSize + elSize - 1) / elSize) * elSize;
+  std::memcpy(next.handler->hptr + reserve, memory.handler->hptr + reserve, memory.handler->size() - reserve);
   memory = next;
   }
 
