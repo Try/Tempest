@@ -205,10 +205,11 @@ void VTopAccelerationStructure::build(const RtInstance* inst, AccelerationStruct
     pBuf = Detail::DSharedPtr<AbstractGraphicsApi::Buffer*>(new Detail::VBuffer(std::move(buf)));
     }
 
+  std::vector<VkAccelerationStructureInstanceKHR> instances(asSize);
   for(size_t i=0; i<asSize; ++i) {
     auto blas = reinterpret_cast<VAccelerationStructure*>(as[i]);
 
-    VkAccelerationStructureInstanceKHR objInstance = {};
+    auto& objInstance = instances[i];
     for(int x=0; x<3; ++x)
       for(int y=0; y<4; ++y)
         objInstance.transform.matrix[x][y] = inst[i].mat.at(y,x);
@@ -217,10 +218,9 @@ void VTopAccelerationStructure::build(const RtInstance* inst, AccelerationStruct
     objInstance.instanceShaderBindingTableRecordOffset = 0;
     objInstance.flags                                  = nativeFormat(inst[i].flags);
     objInstance.accelerationStructureReference         = blas->toDeviceAddress(owner);
-
-    pBuf.handler->update(&objInstance, i*sizeof(objInstance), sizeof(objInstance));
     }
-
+  if(asSize > 0)
+    pBuf.handler->update(instances.data(), 0, asSize * sizeof(VkAccelerationStructureInstanceKHR));
   auto  scratch = owner.dataMgr().allocStagingMemory(nullptr, buildSizesInfo.buildScratchSize, MemUsage::ScratchBuffer, BufferHeap::Device);
   DSharedPtr<AbstractGraphicsApi::Buffer*> pScratch(new VBuffer(std::move(scratch)));
 
