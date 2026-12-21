@@ -18,11 +18,30 @@ using namespace Tempest::Detail;
 using Button = GameController::Button;
 using Axis   = GameController::Axis;
 
-static auto buttons(GCExtendedGamepad* pad) -> std::array<GCControllerButtonInput*, size_t(Button::Count)> {
-  return {{nil, pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY,
-           pad.dpad.up, pad.dpad.down, pad.dpad.left, pad.dpad.right,
-           pad.leftShoulder, pad.rightShoulder, pad.leftThumbstickButton, pad.rightThumbstickButton,
-           pad.leftTrigger, pad.rightTrigger, pad.buttonMenu, pad.buttonOptions, pad.buttonHome}};
+static auto buttons(GCExtendedGamepad* pad) {
+  struct Binding {
+    Button                   button;
+    GCControllerButtonInput* input;
+    };
+  return std::to_array<Binding>({
+    {Button::South,         pad.buttonA},
+    {Button::East,          pad.buttonB},
+    {Button::West,          pad.buttonX},
+    {Button::North,         pad.buttonY},
+    {Button::DpadUp,        pad.dpad.up},
+    {Button::DpadDown,      pad.dpad.down},
+    {Button::DpadLeft,      pad.dpad.left},
+    {Button::DpadRight,     pad.dpad.right},
+    {Button::LeftShoulder,  pad.leftShoulder},
+    {Button::RightShoulder, pad.rightShoulder},
+    {Button::LeftThumb,     pad.leftThumbstickButton},
+    {Button::RightThumb,    pad.rightThumbstickButton},
+    {Button::LeftTrigger,   pad.leftTrigger},
+    {Button::RightTrigger,  pad.rightTrigger},
+    {Button::Menu,          pad.buttonMenu},
+    {Button::View,          pad.buttonOptions},
+    {Button::Home,          pad.buttonHome},
+    });
   }
 
 static auto stickAxes(GCExtendedGamepad* pad) -> std::array<GCControllerAxisInput*, 4> {
@@ -32,10 +51,9 @@ static auto stickAxes(GCExtendedGamepad* pad) -> std::array<GCControllerAxisInpu
 
 static GameController::State sample(GCExtendedGamepad* pad) {
   GameController::State state;
-  auto b = buttons(pad);
-  for(size_t i = 0; i < b.size(); ++i)
-    if(b[i].isPressed)
-      state.buttons |= uint32_t(1) << i;
+  for(auto [button, input] : buttons(pad))
+    if(input.isPressed)
+      state.buttons |= button;
   auto a = stickAxes(pad);
   for(size_t i = 0; i < a.size(); ++i)
     state.axes[i] = a[i].value;
@@ -44,12 +62,11 @@ static GameController::State sample(GCExtendedGamepad* pad) {
   return state;
   }
 
-static uint32_t supportedButtons(GCController* controller) {
-  uint32_t mask = 0;
-  const auto values = buttons(controller.extendedGamepad);
-  for(size_t i = 0; i < values.size(); ++i)
-    if(values[i] != nil)
-      mask |= uint32_t(1) << i;
+static Button supportedButtons(GCController* controller) {
+  Button mask = Button::None;
+  for(auto [button, input] : buttons(controller.extendedGamepad))
+    if(input != nil)
+      mask |= button;
   return mask;
   }
 
@@ -91,11 +108,11 @@ void MacosControllerApi::Controller::bind(const std::shared_ptr<Controller>& sel
   assert([NSThread isMainThread]);
   // Blocks copy weak_ptr itself, never a reference to a returned stack frame.
   std::weak_ptr<Controller> weak = self;
-  const auto b = buttons(native.extendedGamepad);
-  for(size_t i = 0; i < b.size(); ++i) {
-    b[i].valueChangedHandler = ^(GCControllerButtonInput*, float value, BOOL pressed) {
+  for(auto binding : buttons(native.extendedGamepad)) {
+    const Button button = binding.button;
+    binding.input.valueChangedHandler = ^(GCControllerButtonInput*, float value, BOOL pressed) {
       if(auto state = weak.lock())
-        state->button(Button(i), pressed, value);
+        state->button(button, pressed, value);
       };
     }
   const auto a = stickAxes(native.extendedGamepad);
@@ -115,8 +132,8 @@ void MacosControllerApi::Controller::disconnect() {
   assert([NSThread isMainThread]);
   if(native == nil)
     return;
-  for(auto* button : buttons(native.extendedGamepad))
-    button.valueChangedHandler = nil;
+  for(auto binding : buttons(native.extendedGamepad))
+    binding.input.valueChangedHandler = nil;
   for(auto* axis : stickAxes(native.extendedGamepad))
     axis.valueChangedHandler = nil;
   GameController::Impl::disconnect();

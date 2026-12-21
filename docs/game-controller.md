@@ -22,9 +22,16 @@ if(!controllers.empty()) {
 ```
 
 `device().supportedButtons` and `supportedAxes` distinguish missing optional
-controls from supported controls at zero. Bit N describes `Button(N)` or
-`Axis(N)`. `Button::None` is zero and its bit is always clear; non-button events
-use `None`, while `ButtonDown` and `ButtonUp` identify a real button.
+controls from supported controls at zero. Both `device().supportedButtons` and
+`state().buttons` are `Button` masks. Bit N of `supportedAxes` describes `Axis(N)`.
+`ButtonDown` and `ButtonUp` carry exactly one button. Other events use `Button::None` (zero).
+
+```cpp
+using Button = Tempest::GameController::Button;
+const auto chord = Button::South | Button::East;
+const bool bothPressed = (controller.state().buttons & chord) == chord;
+```
+
 Face buttons use position names
 South/East/West/North. Stick components are in `[-1, 1]`, with positive Y upward;
 triggers are in `[0, 1]`. Nonfinite native samples are ignored and out-of-range

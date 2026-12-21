@@ -1,21 +1,21 @@
 #include "controllerstate.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
 
 using namespace Tempest;
 
-constexpr uint32_t buttonMask = ((uint32_t(1) << uint32_t(GameController::Button::Count)) - 1) & ~uint32_t(1);
-constexpr uint32_t axisMask   = (uint32_t(1) << uint32_t(GameController::Axis::Count)) - 1;
+constexpr auto buttonMask = GameController::Button((uint32_t(GameController::Button::Home) << 1) - 1);
+constexpr auto axisMask   = (uint32_t(1) << uint32_t(GameController::Axis::Count)) - 1;
 
 static float normalized(GameController::Axis axis, float value) {
   const bool trigger = axis == GameController::Axis::LeftTrigger || axis == GameController::Axis::RightTrigger;
   return std::clamp(value, trigger ? 0.f : -1.f, 1.f);
   }
 
-GameController::Impl::Impl(std::string name, uint32_t buttons, uint32_t axes,
-                           const State& initial, bool active)
+GameController::Impl::Impl(std::string name, Button buttons, uint32_t axes, const State& initial, bool active)
   : info{std::move(name), buttons & buttonMask, axes & axisMask}, active(active) {
   updateState(initial);
   push({Event::Type::Connected});
@@ -73,23 +73,22 @@ void GameController::Impl::setActive(bool value, const State& sample) {
   }
 
 void GameController::Impl::button(Button button, bool pressed, float value) {
-  if(button == Button::None || uint32_t(button) >= uint32_t(Button::Count))
+  if(!std::has_single_bit(uint32_t(button)))
     return;
   std::lock_guard<std::mutex> guard(sync);
-  const auto bit = uint32_t(1) << uint32_t(button);
-  if(!connected || (info.supportedButtons & bit) == 0)
+  if(!connected || (info.supportedButtons & button) == Button::None)
     return;
   if(button == Button::LeftTrigger || button == Button::RightTrigger) {
     const auto axis = button == Button::LeftTrigger ? Axis::LeftTrigger : Axis::RightTrigger;
     if((info.supportedAxes & (uint32_t(1) << uint32_t(axis))) != 0 && std::isfinite(value))
       current.axes[size_t(axis)] = normalized(axis, value);
     }
-  if(((current.buttons & bit) != 0) == pressed)
+  if(((current.buttons & button) != Button::None) == pressed)
     return;
   if(pressed)
-    current.buttons |= bit;
+    current.buttons |= button;
   else
-    current.buttons &= ~bit;
+    current.buttons &= ~button;
   if(active)
     push({pressed ? Event::Type::ButtonDown : Event::Type::ButtonUp, button});
   }

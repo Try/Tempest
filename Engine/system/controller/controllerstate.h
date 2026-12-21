@@ -18,7 +18,7 @@ struct GameController::Impl {
   protected:
     static constexpr size_t MaxEvents = 1024;
 
-    Impl(std::string name, uint32_t buttons, uint32_t axes, const State& initial, bool active = true);
+    Impl(std::string name, Button buttons, uint32_t axes, const State& initial, bool active = true);
 
     void disconnect();
     void setActive(bool active, const State& sample);
