@@ -24,7 +24,7 @@ class Application {
     int                 exec();
     static bool         isRunning();
     static void         processEvents();
-    // macOS: main thread, after NSApplication launch, with its run loop running.
+
     static std::vector<GameController> controllers();
 
     static void         setStyle(const Style* stl);

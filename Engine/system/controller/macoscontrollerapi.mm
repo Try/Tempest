@@ -1,8 +1,7 @@
 #include "macoscontrollerapi.h"
-
 #include <Tempest/Platform>
 
-#ifdef __OSX__
+#if defined(__OSX__)
 
 #import <AppKit/AppKit.h>
 #import <GameController/GameController.h>
@@ -16,7 +15,7 @@ using namespace Tempest;
 using namespace Tempest::Detail;
 
 using Button = GameController::Button;
-using Axis = GameController::Axis;
+using Axis   = GameController::Axis;
 
 static std::array<GCControllerButtonInput*, size_t(Button::Count)> buttons(GCExtendedGamepad* pad) {
   return {{nil, pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY,
