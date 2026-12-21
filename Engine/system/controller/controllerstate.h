@@ -21,11 +21,12 @@ struct GameController::Impl {
     Impl(std::string name, uint32_t buttons, uint32_t axes, const State& initial, bool active = true);
 
     void disconnect();
-    void setActive(bool active);
+    void setActive(bool active, const State& sample);
     void button(Button button, bool pressed, float value);
     void axis(Axis axis, float value);
 
   private:
+    void updateState(const State& sample);
     void push(const Event& event);
 
     const Device       info;

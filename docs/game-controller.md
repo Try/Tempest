@@ -42,9 +42,8 @@ guarded `finishLaunching` when Tempest owns the application.
 Native discovery, observer lifetime and GameController input handlers use the
 main thread. The macOS registry owns native resources and
 clears each connection's native pointer during disconnection or registry cleanup.
-Ordinary window creation does not initialize this registry. `GameController` is
-a facade over shared synchronized connection state; `Detail::MacosController`
-extends that implementation for native input without a second event queue.
+Ordinary window creation does not initialize this registry. `GameController` handles
+share synchronized state and a single event queue per connection.
 Handles may outlive native disconnection or be destroyed on a worker thread.
 GameController is weak-linked and enumeration returns no connections when the
 required native API is unavailable.
@@ -107,39 +106,6 @@ share consumption of the terminal event just as they share button events.
 An empty or moved-from handle instead has an empty name and capability masks,
 zero state/axes, and a no-op `pull`. Its accessors are safe. Two empty handles
 compare equal; an empty handle differs from any connection handle.
-
-## Regression tests
-
-The portable regressions use the existing `TempestTests` project and its
-bundled GoogleTest. They feed button, axis and connection changes directly
-to the production state machine, so they run without a paired controller.
-
-```sh
-cmake -S Tests/tests -B build-tests -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build-tests --target TempestTests -j 4
-./build-tests/testsuite/TempestTests --gtest_filter='Controller*'
-```
-
-These tests cover shared handles/queues, short taps, normalized snapshots,
-focus cancellation, per-device overflow, terminal disconnect, callback threads,
-concurrent snapshots, exceptions, callback-added events, the `None` sentinel,
-empty/moved-from access and
-handle destruction from callbacks. Cancellation during a callback must replace
-pending edges immediately; a callback exception preserves untouched events.
-The normal test project also builds the renderer and test shaders and requires
-its usual dependencies, including `glslangValidator`.
-
-The separate macOS fixture in `Tests/tests/macoscontroller_test.mm` is outside
-the default test target. It invokes the installed native handlers on synthetic
-profiles, including retained callbacks, focus recovery, reconnect identity,
-registry cleanup and final handle release on a worker. It initializes AppKit
-without a Tempest window and must run in a desktop session. It does not establish
-physical USB/Bluetooth coverage.
-
-Compiler-supported address/undefined-behavior and thread sanitizer runs use
-separate builds. Match sanitizer flags for compiled sources and linking; use
-`-fsanitize=address,undefined -fno-omit-frame-pointer` or, separately,
-`-fsanitize=thread -fno-omit-frame-pointer`.
 
 Only macOS is implemented. Windows, Linux, iOS and Android backends are separate
 work; the current fallback returns no controllers. Future Windows support must

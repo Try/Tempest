@@ -12,7 +12,7 @@
 namespace Tempest {
 
 namespace Detail {
-class MacosController;
+class MacosControllerApi;
 }
 
 class GameController final {
@@ -70,8 +70,7 @@ class GameController final {
     explicit GameController(std::shared_ptr<Impl> impl);
     std::shared_ptr<Impl> impl;
 
-  friend class Detail::MacosController;
-  friend class Application;
+  friend class Detail::MacosControllerApi;
   };
 
 }

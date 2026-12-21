@@ -1,23 +1,24 @@
 #pragma once
 
-#include "macoscontroller.h"
+#include "../gamecontroller.h"
 
+#include <memory>
 #include <vector>
 
 namespace Tempest::Detail {
 
 class MacosControllerApi final {
   public:
-    MacosControllerApi();
-    ~MacosControllerApi();
+    MacosControllerApi() = default;
     MacosControllerApi(const MacosControllerApi&) = delete;
     MacosControllerApi& operator=(const MacosControllerApi&) = delete;
 
-    static void requireMainThread();
-    std::vector<std::shared_ptr<MacosController>> controllers() const;
+    auto controllers() -> std::vector<GameController>;
 
   private:
     struct Impl;
+    class Controller;
+
     std::shared_ptr<Impl> impl;
   };
 

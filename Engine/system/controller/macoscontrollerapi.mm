@@ -1,4 +1,5 @@
 #include "macoscontrollerapi.h"
+#include "controllerstate.h"
 #include <Tempest/Platform>
 
 #if defined(__OSX__)
@@ -17,14 +18,14 @@ using namespace Tempest::Detail;
 using Button = GameController::Button;
 using Axis   = GameController::Axis;
 
-static std::array<GCControllerButtonInput*, size_t(Button::Count)> buttons(GCExtendedGamepad* pad) {
+static auto buttons(GCExtendedGamepad* pad) -> std::array<GCControllerButtonInput*, size_t(Button::Count)> {
   return {{nil, pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY,
            pad.dpad.up, pad.dpad.down, pad.dpad.left, pad.dpad.right,
            pad.leftShoulder, pad.rightShoulder, pad.leftThumbstickButton, pad.rightThumbstickButton,
            pad.leftTrigger, pad.rightTrigger, pad.buttonMenu, pad.buttonOptions, pad.buttonHome}};
   }
 
-static std::array<GCControllerAxisInput*, 4> stickAxes(GCExtendedGamepad* pad) {
+static auto stickAxes(GCExtendedGamepad* pad) -> std::array<GCControllerAxisInput*, 4> {
   return {{pad.leftThumbstick.xAxis, pad.leftThumbstick.yAxis,
            pad.rightThumbstick.xAxis, pad.rightThumbstick.yAxis}};
   }
@@ -71,15 +72,25 @@ static std::string deviceName(GCController* controller) {
   return name == nullptr ? "Game controller" : name;
   }
 
-MacosController::MacosController(GCController* controller, bool active)
+class MacosControllerApi::Controller final : public GameController::Impl {
+  public:
+    Controller(GCController* controller, bool active);
+    void bind(const std::shared_ptr<Controller>& self);
+    void disconnect();
+    void setActive(bool active);
+
+    const GCController* native;
+  };
+
+MacosControllerApi::Controller::Controller(GCController* controller, bool active)
   : GameController::Impl(deviceName(controller), supportedButtons(controller), supportedAxes(controller),
                          sample(controller.extendedGamepad), active), native([controller retain]) {
   }
 
-void MacosController::bind(const std::shared_ptr<MacosController>& self) {
+void MacosControllerApi::Controller::bind(const std::shared_ptr<Controller>& self) {
   assert([NSThread isMainThread]);
   // Blocks copy weak_ptr itself, never a reference to a returned stack frame.
-  std::weak_ptr<MacosController> weak = self;
+  std::weak_ptr<Controller> weak = self;
   const auto b = buttons(native.extendedGamepad);
   for(size_t i = 0; i < b.size(); ++i) {
     b[i].valueChangedHandler = ^(GCControllerButtonInput*, float value, BOOL pressed) {
@@ -96,26 +107,11 @@ void MacosController::bind(const std::shared_ptr<MacosController>& self) {
     }
   }
 
-void MacosController::feedSample() {
-  assert([NSThread isMainThread]);
-  const auto state = sample(native.extendedGamepad);
-  for(size_t i = 0; i < size_t(Axis::Count); ++i)
-    axis(Axis(i), state.axes[i]);
-  for(size_t i = 0; i < size_t(Button::Count); ++i) {
-    const auto value = Button(i) == Button::LeftTrigger ? state.axes[size_t(Axis::LeftTrigger)] :
-                       Button(i) == Button::RightTrigger ? state.axes[size_t(Axis::RightTrigger)] : 0.f;
-    button(Button(i), (state.buttons & (uint32_t(1) << i)) != 0, value);
-    }
+void MacosControllerApi::Controller::setActive(bool active) {
+  GameController::Impl::setActive(active, active ? sample(native.extendedGamepad) : GameController::State{});
   }
 
-void MacosController::setActive(bool active) {
-  // Window focus notifications can precede the native recovery notification.
-  if(active)
-    feedSample();
-  GameController::Impl::setActive(active);
-  }
-
-void MacosController::disconnect() {
+void MacosControllerApi::Controller::disconnect() {
   assert([NSThread isMainThread]);
   if(native == nil)
     return;
@@ -129,7 +125,7 @@ void MacosController::disconnect() {
   }
 
 struct MacosControllerApi::Impl {
-  std::vector<std::shared_ptr<MacosController>> devices;
+  std::vector<std::shared_ptr<Controller>> devices;
   NSMutableArray* observers = [[NSMutableArray alloc] init];
   bool active = NSApp.isActive;
 
@@ -159,7 +155,7 @@ struct MacosControllerApi::Impl {
       if(device->native == controller)
         return;
     controller.handlerQueue = dispatch_get_main_queue();
-    auto input = std::shared_ptr<MacosController>(new MacosController(controller, active));
+    auto input = std::make_shared<Controller>(controller, active);
     input->bind(input);
     devices.push_back(std::move(input));
     }
@@ -206,27 +202,27 @@ struct MacosControllerApi::Impl {
     }
   };
 
-MacosControllerApi::MacosControllerApi() {
-  requireMainThread();
-  // Do not access weak-linked classes or notification constants before this guard.
-  if(@available(macOS 11.0, *)) {
-    if(NSClassFromString(@"GCController") != Nil) {
-      impl = std::make_shared<Impl>();
-      impl->observe(impl);
-      }
-    }
-  }
-
-MacosControllerApi::~MacosControllerApi() = default;
-
-void MacosControllerApi::requireMainThread() {
+auto MacosControllerApi::controllers() -> std::vector<GameController> {
   if(![NSThread isMainThread])
     throw std::logic_error("Application::controllers must be called on the macOS main thread");
-  }
 
-std::vector<std::shared_ptr<MacosController>> MacosControllerApi::controllers() const {
-  requireMainThread();
-  return impl ? impl->devices : std::vector<std::shared_ptr<MacosController>>{};
+  if(!impl) {
+    // GameController is weak-linked on older systems.
+    if(@available(macOS 11.0, *)) {
+      if(NSClassFromString(@"GCController") == Nil)
+        return {};
+      impl = std::make_shared<Impl>();
+      impl->observe(impl);
+      } else {
+      return {};
+      }
+    }
+
+  std::vector<GameController> result;
+  result.reserve(impl->devices.size());
+  for(const auto& device : impl->devices)
+    result.push_back(GameController(device));
+  return result;
   }
 
 #endif

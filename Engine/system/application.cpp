@@ -13,7 +13,7 @@
 #include "builtin_fonts.h"
 
 #if defined(__OSX__)
-#include "system/controller/macoscontrollerapi.h"
+#include "controller/macoscontrollerapi.h"
 #endif
 
 using namespace Tempest;
@@ -197,15 +197,11 @@ void Application::implDelTimer(Timer &t) {
   impl.delTimer(t);
   }
 
-std::vector<GameController> Application::controllers() {
+auto Application::controllers() -> std::vector<GameController> {
 #if defined(__OSX__)
-  MacosControllerApi::requireMainThread();
   static MacosControllerApi api;
-  std::vector<GameController> result;
-  for(auto& state : api.controllers())
-    result.push_back(GameController(std::move(state)));
-  return result;
+  return api.controllers();
 #else
   return {};
 #endif
-}
+  }

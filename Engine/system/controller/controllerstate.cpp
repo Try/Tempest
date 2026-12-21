@@ -6,24 +6,26 @@
 
 using namespace Tempest;
 
-namespace {
 constexpr uint32_t buttonMask = ((uint32_t(1) << uint32_t(GameController::Button::Count)) - 1) & ~uint32_t(1);
 constexpr uint32_t axisMask   = (uint32_t(1) << uint32_t(GameController::Axis::Count)) - 1;
 
-float normalized(GameController::Axis axis, float value) {
+static float normalized(GameController::Axis axis, float value) {
   const bool trigger = axis == GameController::Axis::LeftTrigger || axis == GameController::Axis::RightTrigger;
   return std::clamp(value, trigger ? 0.f : -1.f, 1.f);
   }
-}
 
 GameController::Impl::Impl(std::string name, uint32_t buttons, uint32_t axes,
                            const State& initial, bool active)
   : info{std::move(name), buttons & buttonMask, axes & axisMask}, active(active) {
-  current.buttons = initial.buttons & info.supportedButtons;
-  for(size_t i = 0; i < initial.axes.size(); ++i)
-    if((info.supportedAxes & (uint32_t(1) << i)) != 0 && std::isfinite(initial.axes[i]))
-      current.axes[i] = normalized(Axis(i), initial.axes[i]);
+  updateState(initial);
   push({Event::Type::Connected});
+  }
+
+void GameController::Impl::updateState(const State& sample) {
+  current.buttons = sample.buttons & info.supportedButtons;
+  for(size_t i = 0; i < sample.axes.size(); ++i)
+    if((info.supportedAxes & (uint32_t(1) << i)) != 0 && std::isfinite(sample.axes[i]))
+      current.axes[i] = normalized(Axis(i), sample.axes[i]);
   }
 
 GameController::State GameController::Impl::state() const {
@@ -56,7 +58,7 @@ void GameController::Impl::disconnect() {
   push({Event::Type::Disconnected});
   }
 
-void GameController::Impl::setActive(bool value) {
+void GameController::Impl::setActive(bool value, const State& sample) {
   std::lock_guard<std::mutex> guard(sync);
   if(!connected || active == value)
     return;
@@ -65,7 +67,7 @@ void GameController::Impl::setActive(bool value) {
     events.clear();
     push({Event::Type::Reset, Button::None, Event::ResetReason::FocusLost});
     } else {
-    // Native focus recovery refreshes the sample before publishing this barrier.
+    updateState(sample);
     push({Event::Type::Reset, Button::None, Event::ResetReason::FocusGained});
     }
   }

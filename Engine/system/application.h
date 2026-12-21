@@ -25,7 +25,7 @@ class Application {
     static bool         isRunning();
     static void         processEvents();
 
-    static std::vector<GameController> controllers();
+    static auto controllers() -> std::vector<GameController>;
 
     static void         setStyle(const Style* stl);
     static const Style& style();
