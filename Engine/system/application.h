@@ -1,7 +1,10 @@
 #pragma once
 
+#include <Tempest/GameController>
+
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace Tempest {
 
@@ -21,6 +24,8 @@ class Application {
     int                 exec();
     static bool         isRunning();
     static void         processEvents();
+
+    static auto controllers() -> std::vector<GameController>;
 
     static void         setStyle(const Style* stl);
     static const Style& style();
