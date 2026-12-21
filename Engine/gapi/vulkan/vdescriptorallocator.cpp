@@ -19,9 +19,9 @@ void VDescriptorAllocator::Provider::realloc(uint32_t size) {
   memory.handler->flush();
 
   auto& props   = dev->props;
-  auto  elSize  = props.resourceDescriptorSize;
-  auto  reserve = ((props.resourceHeapReserve + elSize - 1) / elSize) * elSize;
-  std::memcpy(next.handler->hptr+reserve, memory.handler->hptr+reserve, memory.handler->size()-reserve);
+  auto  elSize  = elementSize;
+  auto  reserve = ((reserveSize + elSize - 1) / elSize) * elSize;
+  std::memcpy(next.handler->hptr + reserve, memory.handler->hptr + reserve, memory.handler->size() - reserve);
   memory = next;
   }
 
@@ -52,26 +52,28 @@ void VDescriptorAllocator::setDevice(VDevice& dx) {
 
 VDescriptorAllocator::Allocation VDescriptorAllocator::alloc(const Sampler& s) {
   auto ret = allocatorSmp.alloc(1, [&](auto alloc) {
-    auto vkWriteSamplerDescriptorsEXT = providerSmp.dev->vkWriteSamplerDescriptorsEXT;
+    auto& provider                     = providerSmp;
+    auto  vkWriteSamplerDescriptorsEXT = provider.dev->vkWriteSamplerDescriptorsEXT;
 
-    auto hPtrR = providerSmp.memory ? providerSmp.memory.handler->hptr : nullptr;
-    auto res   = hPtrR + alloc.ptr*providerRes.elementSize;
+    auto hPtrR = provider.memory ? provider.memory.handler->hptr : nullptr;
+    auto res   = hPtrR + alloc.ptr * provider.elementSize;
 
-    VkSamplerCreateInfo   info = VSamplerCache::createInfo(*providerSmp.dev, s);
-    VkHostAddressRangeEXT dest = {res, providerSmp.elementSize};
-    vkAssert(vkWriteSamplerDescriptorsEXT(providerSmp.dev->device.impl, 1, &info, &dest));
+    VkSamplerCreateInfo info = VSamplerCache::createInfo(*provider.dev, s);
+    VkHostAddressRangeEXT dest = {res, provider.elementSize};
+    vkAssert(vkWriteSamplerDescriptorsEXT(provider.dev->device.impl, 1, &info, &dest));
     });
   return Allocation(ret.ptr);
   }
 
 VDescriptorAllocator::Allocation VDescriptorAllocator::alloc(AbstractGraphicsApi::Buffer** buf, size_t cnt) {
   auto ret = allocatorRes.alloc(uint32_t(cnt), [&](auto alloc) {
-    auto  dPtrR = alloc.ptr;
-    auto  hPtrR = providerRes.memory ? providerRes.memory.handler->hptr : nullptr;
+    auto& provider = providerRes;
+    auto  dPtrR    = alloc.ptr;
+    auto  hPtrR    = provider.memory ? provider.memory.handler->hptr : nullptr;
 
     for(size_t i=0; i<cnt; ++i) {
-      auto res = hPtrR + (dPtrR + i)*providerRes.elementSize;
-      VPushDescriptor::write(*providerRes.dev, res, ShaderReflection::SsboR, buf[i], 0, ComponentMapping());
+      auto res = hPtrR + (dPtrR + i) * provider.elementSize;
+      VPushDescriptor::write(*provider.dev, res, ShaderReflection::SsboR, buf[i], 0, ComponentMapping());
       }
     });
 
@@ -80,12 +82,13 @@ VDescriptorAllocator::Allocation VDescriptorAllocator::alloc(AbstractGraphicsApi
 
 VDescriptorAllocator::Allocation VDescriptorAllocator::alloc(AbstractGraphicsApi::Texture** tex, size_t cnt, uint32_t mipLevel) {
   auto ret = allocatorRes.alloc(uint32_t(cnt), [&](auto alloc) {
-    auto  dPtrR = alloc.ptr;
-    auto  hPtrR = providerRes.memory ? providerRes.memory.handler->hptr : nullptr;
+    auto& provider = providerRes;
+    auto  dPtrR    = alloc.ptr;
+    auto  hPtrR    = provider.memory ? provider.memory.handler->hptr : nullptr;
 
     for(size_t i=0; i<cnt; ++i) {
-      auto res = hPtrR + (dPtrR + i)*providerRes.elementSize;
-      VPushDescriptor::write(*providerRes.dev, res, ShaderReflection::Image, tex[i], mipLevel, ComponentMapping());
+      auto res = hPtrR + (dPtrR + i) * provider.elementSize;
+      VPushDescriptor::write(*provider.dev, res, ShaderReflection::Image, tex[i], mipLevel, ComponentMapping());
       }
     });
 

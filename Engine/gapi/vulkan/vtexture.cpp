@@ -47,11 +47,12 @@ VkImageView VTexture::view(const ComponentMapping& m, uint32_t mipLevel, bool is
   VkDevice dev = alloc->device()->device.impl;
 
   for(auto& i:extViews) {
-    if(i.m==m && i.mip==mipLevel && i.is3D==is3D)
+    if(i.m==m && i.mip==mipLevel && i.is3D==is3D) {
       return i.v;
+      }
     }
   View v;
-  createView(v.v,dev,format,&m,mipLevel,is3D);
+  createView(v.v, dev, format, &m, mipLevel, is3D);
   v.m    = m;
   v.mip  = mipLevel;
   v.is3D = is3D;
@@ -89,7 +90,7 @@ void VTexture::descriptor(void* dest, const ComponentMapping& m, uint32_t mipLev
   v.mip   = mipLevel;
   v.is3D  = is3D;
   v.v     = VK_NULL_HANDLE;
-  extDescr.resize((extViews.size() + 1) * dev.props.resourceDescriptorSize);
+  extDescr.resize(extDescr.size() + dev.props.resourceDescriptorSize);
 
   VkImageViewCreateInfo view = createInfo(&m, mipLevel, is3D);
 
@@ -98,7 +99,7 @@ void VTexture::descriptor(void* dest, const ComponentMapping& m, uint32_t mipLev
   info.layout = defaultLayout();
 
   VkResourceDescriptorInfoEXT res = {VK_STRUCTURE_TYPE_RESOURCE_DESCRIPTOR_INFO_EXT};
-  res.type        = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+  res.type        = isUAV ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
   res.data.pImage = &info;
 
   VkHostAddressRangeEXT host = {extDescr.data() + prevSzDescr, dev.props.resourceDescriptorSize};
@@ -110,7 +111,7 @@ void VTexture::descriptor(void* dest, const ComponentMapping& m, uint32_t mipLev
     //leave decriptor memory as-is - not a problem
     throw;
     }
-  auto ptr = extDescr.data()+prevSzDescr;
+  auto ptr = extDescr.data() + prevSzDescr;
   std::memcpy(dest, ptr, dev.props.resourceDescriptorSize);
   }
 
@@ -119,7 +120,7 @@ VkImageView VTexture::fboView(uint32_t mip) {
   }
 
 void VTexture::createViews(VkDevice device) {
-  createView(imgView, device, format, nullptr, uint32_t(-1),is3D);
+  createView(imgView, device, format, nullptr, uint32_t(-1), is3D);
   }
 
 void VTexture::destroyViews(VkDevice device) {
