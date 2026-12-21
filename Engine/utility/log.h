@@ -3,6 +3,7 @@
 #include <mutex>
 #include <cstdint>
 #include <thread>
+#include <concepts>
 #include <type_traits>
 #include <functional>
 #include <string>
@@ -61,49 +62,52 @@ class Log final {
     static void write(Context& ctx, char*& out, size_t& count, std::string_view   msg);
     static void write(Context& ctx, char*& out, size_t& count, const char*        msg);
     static void write(Context& ctx, char*& out, size_t& count, char               msg);
-    static void write(Context& ctx, char*& out, size_t& count, int8_t             msg);
-    static void write(Context& ctx, char*& out, size_t& count, uint8_t            msg);
-    static void write(Context& ctx, char*& out, size_t& count, int16_t            msg);
-    static void write(Context& ctx, char*& out, size_t& count, uint16_t           msg);
-    static void write(Context& ctx, char*& out, size_t& count, const int32_t&     msg);
-    static void write(Context& ctx, char*& out, size_t& count, const uint32_t&    msg);
-    static void write(Context& ctx, char*& out, size_t& count, const int64_t&     msg);
-    static void write(Context& ctx, char*& out, size_t& count, const uint64_t&    msg);
     static void write(Context& ctx, char*& out, size_t& count, float              msg);
     static void write(Context& ctx, char*& out, size_t& count, double             msg);
     static void write(Context& ctx, char*& out, size_t& count, const void*        msg);
     static void write(Context& ctx, char*& out, size_t& count, std::thread::id    msg);
 
-    template<class T, std::enable_if_t<!std::is_same<T,uint32_t>::value && !std::is_same<T,uint64_t>::value && std::is_same<T,size_t>::value,bool> = true>
-    static void write(Context& ctx, char*& out, size_t& count, T         msg) {
-      writeUInt(ctx,out,count,msg);
-      }
-
-    static void printImpl(Context& ctx, char* out, size_t count);
-    template<class T, class ... Args>
-    static void printImpl(Context& ctx, char* out, size_t count,
-                          const T& t, const Args& ... args){
-      write(ctx,out,count,t);
-      printImpl(ctx,out,count,args...);
-      }
-
-    template< class T >
-    static void writeInt(Context& ctx, char*& out, size_t& count, T msg);
-
-    template< class T >
-    static void writeUInt(Context& ctx, char*& out, size_t& count, T msg) {
-      char sym[32];
-      sym[sizeof(sym)-1] = '\0';
-      int pos = sizeof(sym)-2;
-
-      while(pos>=0){
-        sym[pos] = msg%10+'0';
-        msg/=10;
-        if(msg==0)
-          break;
-        --pos;
+    template <class T>
+      requires(std::integral<T> || (std::is_enum_v<T> && std::is_convertible_v<T, int>))
+    static void write(Context& ctx, char*& out, size_t& count, T msg) {
+      if constexpr(std::same_as<T, bool>) {
+        write(ctx, out, count, msg ? '1' : '0');
         }
-      write(ctx,out,count,sym+pos);
+      else if constexpr(std::is_enum_v<T>) {
+        write(ctx, out, count, +msg);
+        }
+      else if constexpr(std::signed_integral<T>) {
+        writeInt(ctx, out, count, msg);
+        }
+      else {
+        writeUInt(ctx, out, count, msg);
+        }
+      }
+
+    static void writeInt(Context& ctx, char*& out, size_t& count, int64_t msg) {
+      uint64_t value = uint64_t(msg);
+      if(msg < 0) {
+        write(ctx, out, count, '-');
+        value = 0 - value;
+        }
+      writeUInt(ctx, out, count, value);
+      }
+
+    static void writeUInt(Context& ctx, char*& out, size_t& count, uint64_t msg) {
+      char  buf[32];
+      char* end = buf + sizeof(buf);
+      char* pos = end;
+      do {
+        *--pos = char('0' + msg % 10);
+        msg /= 10;
+        } while(msg != 0);
+      write(ctx, out, count, std::string_view(pos, size_t(end - pos)));
+      }
+
+    template <class... Args>
+    static void printImpl(Context& ctx, char* out, size_t count, const Args&... args) {
+      (write(ctx, out, count, args), ...);
+      flush(ctx, out, count);
       }
   };
 }

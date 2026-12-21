@@ -22,7 +22,6 @@
 #include "gapi/vulkan/vsamplercache.h"
 #include "gapi/uploadengine.h"
 #include "exceptions/exception.h"
-#include "utility/compiller_hints.h"
 
 namespace Tempest {
 namespace Detail {
@@ -30,7 +29,7 @@ namespace Detail {
 class VTexture;
 
 inline void vkAssert(VkResult code){
-  if(T_LIKELY(code==VK_SUCCESS))
+  if(code == VK_SUCCESS) [[likely]]
     return;
 
   switch( code ) {

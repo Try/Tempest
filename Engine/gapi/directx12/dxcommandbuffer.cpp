@@ -1004,7 +1004,7 @@ void DxCommandBuffer::prepareDraw(size_t voffset, size_t firstInstance) {
 void DxCommandBuffer::draw(const AbstractGraphicsApi::Buffer* ivbo, size_t stride, size_t offset, size_t vertexCount,
                            size_t firstInstance, size_t instanceCount) {
   const DxBuffer* vbo = reinterpret_cast<const DxBuffer*>(ivbo);
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     D3D12_VERTEX_BUFFER_VIEW view;
     view.BufferLocation = vbo->impl.get()->GetGPUVirtualAddress();
     view.SizeInBytes    = vbo->sizeInBytes;
@@ -1024,7 +1024,7 @@ void DxCommandBuffer::drawIndexed(const AbstractGraphicsApi::Buffer* ivbo, size_
   const DxBuffer* vbo = reinterpret_cast<const DxBuffer*>(ivbo);
   const DxBuffer& ibo = reinterpret_cast<const DxBuffer&>(iibo);
 
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     D3D12_VERTEX_BUFFER_VIEW view;
     view.BufferLocation = vbo->impl.get()->GetGPUVirtualAddress();
     view.SizeInBytes    = vbo->sizeInBytes;

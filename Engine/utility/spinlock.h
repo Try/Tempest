@@ -20,7 +20,7 @@ class SpinLock final {
       }
 
   private:
-    std::atomic_flag flg = ATOMIC_FLAG_INIT;
+    std::atomic_flag flg = {};
   };
 
 }

@@ -47,8 +47,7 @@ class BasicPoint<T,1> {
     T length() const { return x<T() ? -x : x; }
     T quadLength()      const { return x*x; }
 
-    bool operator ==( const BasicPoint & other ) const { return x==other.x; }
-    bool operator !=( const BasicPoint & other ) const { return x!=other.x; }
+    bool operator==(const BasicPoint&) const = default;
 
     static T dotProduct(const BasicPoint<T,1>& a,const BasicPoint<T,1>& b) { return a.x*b.x; }
     static BasicPoint<T,3> normalize(const BasicPoint<T,3>& t) {
@@ -88,8 +87,7 @@ class BasicPoint<T,2> {
     T length() const { return T(std::sqrt(x*x+y*y)); }
     T quadLength()      const { return x*x+y*y; }
 
-    bool operator ==( const BasicPoint & other ) const { return x==other.x && y==other.y; }
-    bool operator !=( const BasicPoint & other ) const { return x!=other.x || y!=other.y; }
+    bool operator==(const BasicPoint&) const = default;
 
     static T dotProduct(const BasicPoint<T,2>& a,const BasicPoint<T,2>& b) { return a.x*b.x+a.y*b.y; }
     static BasicPoint<T,2> crossProduct(const BasicPoint<T,2>& a) {
@@ -134,8 +132,7 @@ class BasicPoint<T,3> {
     T length() const { return T(std::sqrt(x*x+y*y+z*z)); }
     T quadLength()      const { return x*x+y*y+z*z; }
 
-    bool operator ==( const BasicPoint & other ) const { return x==other.x && y==other.y && z==other.z; }
-    bool operator !=( const BasicPoint & other ) const { return x!=other.x || y!=other.y || z!=other.z; }
+    bool operator==(const BasicPoint&) const = default;
 
     static T dotProduct(const BasicPoint<T,3>& a,const BasicPoint<T,3>& b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
     static BasicPoint<T,3> crossProduct(const BasicPoint<T,3>& a,const BasicPoint<T,3>& b) {
@@ -185,8 +182,7 @@ class BasicPoint<T,4> {
     T length() const { return T(std::sqrt(x*x+y*y+z*z+w*w)); }
     T quadLength()      const { return x*x+y*y+z*z+w*w; }
 
-    bool operator ==( const BasicPoint & other ) const { return x==other.x && y==other.y && z==other.z && w==other.w; }
-    bool operator !=( const BasicPoint & other ) const { return x!=other.x || y!=other.y || z!=other.z || w!=other.w; }
+    bool operator==(const BasicPoint&) const = default;
 
     static T dotProduct(const BasicPoint<T,4>& a,const BasicPoint<T,4>& b) { return a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w; }
     static BasicPoint<T,4> normalize(const BasicPoint<T,4>& t) {
@@ -213,8 +209,7 @@ struct BasicSize {
   BasicRect<T>    toRect()  const { return BasicRect<T>{T(),T(),w,h}; }
   bool            isEmpty() const { return w<=0 || h<=0;              }
 
-  bool operator ==( const BasicSize & other ) const { return w==other.w && h==other.h; }
-  bool operator !=( const BasicSize & other ) const { return w!=other.w || h!=other.h; }
+  bool operator==(const BasicSize&) const = default;
   };
 
 template<class T>
@@ -262,8 +257,7 @@ struct BasicRect {
 
   bool isEmpty() const { return w<=0 || h<=0; }
 
-  bool operator ==( const BasicRect& other ) const { return x==other.x && y==other.y && w==other.w && h==other.h; }
-  bool operator !=( const BasicRect& other ) const { return x!=other.x || y!=other.y || w!=other.w || h!=other.h; }
+  bool operator==(const BasicRect&) const = default;
   };
 
 using Point  = BasicPoint<int,2>;

@@ -21,6 +21,7 @@
 
 #include "videobuffer.h"
 
+#include <span>
 #include <vector>
 
 namespace Tempest {
@@ -66,11 +67,19 @@ class Device {
     VertexBuffer<T>       vbo(const std::vector<T>& arr){
       return vbo(BufferHeap::Device,arr.data(),arr.size());
       }
+    template <class T, size_t N>
+    auto vbo(std::span<T, N> arr) {
+      return vbo(arr.data(), arr.size());
+      }
     template<class T>
     VertexBuffer<T>       vbo(BufferHeap ht, const T* arr,size_t arrSize);
     template<class T>
     VertexBuffer<T>       vbo(BufferHeap ht, const std::vector<T>& arr) {
       return vbo(ht,arr.data(),arr.size());
+      }
+    template <class T, size_t N>
+    auto vbo(BufferHeap ht, std::span<T, N> arr) {
+      return vbo(ht, arr.data(), arr.size());
       }
 
     template<class T>
@@ -81,11 +90,19 @@ class Device {
     IndexBuffer<T>        ibo(const std::vector<T>& arr) {
       return ibo(BufferHeap::Device,arr.data(),arr.size());
       }
+    template <class T, size_t N>
+    auto ibo(std::span<T, N> arr) {
+      return ibo(arr.data(), arr.size());
+      }
     template<class T>
     IndexBuffer<T>        ibo(BufferHeap ht, const T* arr, size_t arrSize);
     template<class T>
     IndexBuffer<T>        ibo(BufferHeap ht, const std::vector<T>& arr) {
       return ibo(ht,arr.data(),arr.size());
+      }
+    template <class T, size_t N>
+    auto ibo(BufferHeap ht, std::span<T, N> arr) {
+      return ibo(ht, arr.data(), arr.size());
       }
 
     template<class T>
@@ -102,6 +119,10 @@ class Device {
     StorageBuffer         ssbo(BufferHeap ht, const std::vector<T>& arr) {
       return ssbo(ht,arr.data(),arr.size()*sizeof(T));
       }
+    template <class T, size_t N>
+    auto ssbo(BufferHeap ht, std::span<T, N> arr) {
+      return ssbo(ht, arr.data(), arr.size_bytes());
+      }
     StorageBuffer         ssbo(BufferHeap ht, Uninitialized_t data, size_t size);
     StorageBuffer         ssbo(const void* data, size_t size) {
       return ssbo(BufferHeap::Device,data,size);
@@ -113,13 +134,26 @@ class Device {
     StorageBuffer         ssbo(const std::vector<T>& arr) {
       return ssbo(BufferHeap::Device,arr.data(),arr.size()*sizeof(T));
       }
+    template <class T, size_t N>
+    auto ssbo(std::span<T, N> arr) {
+      return ssbo(arr.data(), arr.size_bytes());
+      }
 
     DescriptorArray       descriptors(const std::vector<const StorageBuffer*>& buf);
     DescriptorArray       descriptors(const StorageBuffer* const *buf, size_t size);
+    DescriptorArray       descriptors(std::span<const StorageBuffer* const> buf) {
+      return descriptors(buf.data(), buf.size());
+      }
     DescriptorArray       descriptors(const std::vector<const Texture2d*>& tex);
     DescriptorArray       descriptors(const Texture2d* const *tex, size_t size);
+    DescriptorArray       descriptors(std::span<const Texture2d* const> tex) {
+      return descriptors(tex.data(), tex.size());
+      }
     DescriptorArray       descriptors(const std::vector<const Texture2d*>& tex, const Sampler& smp);
     DescriptorArray       descriptors(const Texture2d* const *tex, size_t size, const Sampler& smp);
+    DescriptorArray       descriptors(std::span<const Texture2d* const> tex, const Sampler& smp) {
+      return descriptors(tex.data(), tex.size(), smp);
+      }
 
     Texture2d             texture    (const Pixmap& pm, const bool mips = true);
     Attachment            attachment (TextureFormat frm, const uint32_t w, const uint32_t h, const bool mips = false);

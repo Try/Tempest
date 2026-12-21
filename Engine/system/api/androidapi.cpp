@@ -388,7 +388,7 @@ static int runMain() {
   }
 
 extern "C" void android_main(android_app* state) {
-  static std::atomic_flag started = ATOMIC_FLAG_INIT;
+  static std::atomic_flag started = {};
   if(started.test_and_set()) {
     ANativeActivity_finish(state->activity);
     while(state->destroyRequested==0)

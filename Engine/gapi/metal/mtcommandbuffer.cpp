@@ -271,7 +271,7 @@ void MtCommandBuffer::implSetUniforms(const PipelineStage st) {
           useResource(arr, l.stage);
           setBindless(mtl[i], &arr.data(), arr.size());
           }
-        else if(T_LIKELY(data!=nullptr)) {
+        else if(data!=nullptr) [[likely]] {
           auto buf  = reinterpret_cast<MtBuffer*>(data);
           setBuffer(mtl[i], buf->impl.get(), offset);
           } else {
@@ -541,13 +541,13 @@ void MtCommandBuffer::draw(const AbstractGraphicsApi::Buffer* ivbo, size_t strid
                            size_t firstInstance, size_t instanceCount) {
   auto* vbo = reinterpret_cast<const MtBuffer*>(ivbo);
 
-  if(T_UNLIKELY(stride!=vboStride)) {
+  if(stride!=vboStride) [[unlikely]] {
     auto& px   = *curDrawPipeline;
     auto& inst = px.inst(curFbo,px.defaultStride);
     encDraw->setRenderPipelineState(&inst);
     }
 
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     encDraw->setVertexBuffer(vbo->impl.get(),0,curVboId);
     }
 
@@ -564,13 +564,13 @@ void MtCommandBuffer::drawIndexed(const AbstractGraphicsApi::Buffer* ivbo, size_
   auto     iboType = nativeFormat(icls);
   uint32_t mul     = sizeofIndex(icls);
 
-  if(T_UNLIKELY(stride!=vboStride)) {
+  if(stride!=vboStride) [[unlikely]] {
     auto& px   = *curDrawPipeline;
     auto& inst = px.inst(curFbo,px.defaultStride);
     encDraw->setRenderPipelineState(&inst);
     }
 
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     encDraw->setVertexBuffer(vbo->impl.get(),0,curVboId);
     }
   implSetUniforms(S_Graphics);

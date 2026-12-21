@@ -13,7 +13,7 @@ static void TextCodec_Base(const std::string& u8,const std::u16string& u16){
   EXPECT_EQ(cvt8,u8);
 
   auto cvt16 = TextCodec::toUtf16(u8);
-  EXPECT_EQ(cvt16,u16);
+  EXPECT_TRUE(cvt16 == u16);
   }
 
 TEST(main,TextCodec_UTF8_0) {

@@ -14,7 +14,6 @@
 #include "gapi/uploadengine.h"
 #include "exceptions/exception.h"
 #include "utility/spinlock.h"
-#include "utility/compiller_hints.h"
 #include "dxallocator.h"
 #include "dxfence.h"
 
@@ -27,7 +26,7 @@ namespace Detail {
 class DxCompPipeline;
 
 inline void dxAssert(HRESULT code) {
-  if(T_LIKELY(code==S_OK))
+  if(code == S_OK) [[likely]]
     return;
 
   switch( code ) {

@@ -5,11 +5,7 @@
 #include <algorithm>
 #include <libspirv/libspirv.h>
 
-#if defined(__cpp_lib_bitops)
 #include <bit>
-#else
-#include <bitset>
-#endif
 
 using namespace Tempest;
 using namespace Tempest::Detail;
@@ -80,14 +76,6 @@ static uint32_t declaredVarSize(spirv_cross::Compiler& comp, const spirv_cross::
   return 0;
   }
 
-static uint32_t bitCount(uint32_t b) {
-#if defined(__cpp_lib_bitops)
-  return std::popcount(b);
-#else
-  return std::bitset<sizeof(b)*8>(b).size();
-#endif
-  }
-
 bool ShaderReflection::LayoutDesc::isUpdateAfterBind() const {
   return runtime!=0 || array!=0;
   }
@@ -97,15 +85,15 @@ size_t ShaderReflection::LayoutDesc::sizeofBuffer(size_t id, size_t arraylen) co
   }
 
 size_t ShaderReflection::LayoutDesc::size() const {
-  return bitCount(active);
+  return uint32_t(std::popcount(active));
   }
 
 uint32_t ShaderReflection::LayoutDesc::numResources() const {
-  return bitCount(resources & (~array));
+  return uint32_t(std::popcount(resources & (~array)));
   }
 
 uint32_t ShaderReflection::LayoutDesc::numSamplers() const {
-  return bitCount(samplers & (~array));
+  return uint32_t(std::popcount(samplers & (~array)));
   }
 
 

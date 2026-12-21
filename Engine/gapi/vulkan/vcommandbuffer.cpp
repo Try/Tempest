@@ -649,7 +649,7 @@ void VCommandBuffer::setBinding(size_t id, const Sampler &smp) {
 void VCommandBuffer::draw(const AbstractGraphicsApi::Buffer* ivbo, size_t stride, size_t voffset, size_t vsize,
                           size_t firstInstance, size_t instanceCount) {
   const VBuffer* vbo=reinterpret_cast<const VBuffer*>(ivbo);
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     bindVbo(*vbo,stride);
     }
   implSetUniforms(PipelineStage::S_Graphics);
@@ -662,7 +662,7 @@ void VCommandBuffer::drawIndexed(const AbstractGraphicsApi::Buffer* ivbo, size_t
                                  size_t ioffset, size_t isize, size_t firstInstance, size_t instanceCount) {
   const VBuffer* vbo = reinterpret_cast<const VBuffer*>(ivbo);
   const VBuffer& ibo = reinterpret_cast<const VBuffer&>(iibo);
-  if(T_LIKELY(vbo!=nullptr)) {
+  if(vbo!=nullptr) [[likely]] {
     bindVbo(*vbo,stride);
     }
   vkCmdBindIndexBuffer(impl, ibo.impl, 0, nativeFormat(cls));
@@ -706,7 +706,7 @@ void VCommandBuffer::bindVbo(const VBuffer& vbo, size_t stride) {
     vkCmdBindVertexBuffers(impl, 0, 1, buffers, offsets);
     curVbo = vbo.impl;
     }
-  if(T_UNLIKELY(vboStride!=stride)) {
+  if(vboStride!=stride) [[unlikely]] {
     vboStride      = stride;
     bindings.durty = true;
     pipelineLayout = VK_NULL_HANDLE; // maybe need to rebuild pso

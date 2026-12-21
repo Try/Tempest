@@ -7,29 +7,19 @@
 #include <Tempest/Pixmap>
 #include <Tempest/Except>
 
+#include <algorithm>
+#include <bit>
 #include <string>
 #include <cassert>
 
 using namespace Tempest;
 
 static uint32_t mipCount(uint32_t w, uint32_t h) {
-  uint32_t s = std::max(w,h);
-  uint32_t n = 1;
-  while(s>1) {
-    ++n;
-    s = s/2;
-    }
-  return n;
+  return uint32_t(std::bit_width(std::max({w,h,1u})));
   }
 
 static uint32_t mipCount(uint32_t w, uint32_t h, uint32_t d) {
-  uint32_t s = std::max(std::max(w,h),d);
-  uint32_t n = 1;
-  while(s>1) {
-    ++n;
-    s = s/2;
-    }
-  return n;
+  return uint32_t(std::bit_width(std::max({w,h,d,1u})));
   }
 
 Device::Impl::Impl(AbstractGraphicsApi &api, std::string_view name)

@@ -197,7 +197,7 @@ void MeshConverter::emitComp(libspirv::MutableBytecode& comp) {
         uint32_t id = i[uint16_t(r)];
         if(id==gl_PrimitiveTriangleIndicesEXT)
           continue;
-        if(!options.varyingInSharedMem && varying.find(id)!=varying.end())
+        if(!options.varyingInSharedMem && varying.contains(id))
           continue;
         ops[cnt] = id; ++cnt;
         }
@@ -363,7 +363,7 @@ void MeshConverter::emitComp(libspirv::MutableBytecode& comp) {
         iboAccess[i[2]] = code.toOffset(i);
         continue;
         }
-      if(!options.varyingInSharedMem && varying.find(i[3])!=varying.end()) {
+      if(!options.varyingInSharedMem && varying.contains(i[3])) {
         vboAccess[i[2]] = code.toOffset(i);
         continue;
         }
@@ -407,13 +407,13 @@ void MeshConverter::emitComp(libspirv::MutableBytecode& comp) {
       }
 
     const bool rmVarying = !options.varyingInSharedMem;
-    if(i.op()==spv::OpName && (i[1]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.find(i[1])!=varying.end()))) {
+    if(i.op()==spv::OpName && (i[1]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.contains(i[1])))) {
       it.setToNop();
       }
-    if(i.op()==spv::OpDecorate && (i[1]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.find(i[1])!=varying.end()))) {
+    if(i.op()==spv::OpDecorate && (i[1]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.contains(i[1])))) {
       it.setToNop();
       }
-    if(i.op()==spv::OpVariable && (i[2]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.find(i[2])!=varying.end()))) {
+    if(i.op()==spv::OpVariable && (i[2]==gl_PrimitiveTriangleIndicesEXT || (rmVarying && varying.contains(i[2])))) {
       it.setToNop();
       }
     if(i.op()==spv::OpAccessChain && remapWg && i[3]==gl_WorkGroupID) {
@@ -1577,7 +1577,7 @@ void MeshConverter::emitVert(libspirv::MutableBytecode& vert) {
     code.traverseType(i.second.type, [&](const libspirv::Bytecode::AccessChain* ids, uint32_t len){
       const auto&    op = *ids[len-1].type;
       const uint32_t id = op[1];
-      if(typeRemap.find(id)!=typeRemap.end())
+      if(typeRemap.contains(id))
         return;
 
       switch(op.op()) {
@@ -1817,7 +1817,7 @@ void MeshConverter::emitMVert(libspirv::MutableBytecode& comp) {
         uint32_t id = i[uint16_t(r)];
         if(id==gl_PrimitiveTriangleIndicesEXT)
           continue;
-        if(varying.find(id)!=varying.end())
+        if(varying.contains(id))
           ;//continue;
         ops[cnt] = id; ++cnt;
         }
@@ -1931,7 +1931,7 @@ void MeshConverter::emitMVert(libspirv::MutableBytecode& comp) {
         iboAccess[i[2]] = code.toOffset(i);
         continue;
         }
-      if(varying.find(i[3])!=varying.end()) {
+      if(varying.contains(i[3])) {
         vboAccess[i[2]] = code.toOffset(i);
 
         auto off = gen.toOffset();

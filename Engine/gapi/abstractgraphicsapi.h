@@ -6,6 +6,7 @@
 #include <Tempest/Vec>
 
 #include <memory>
+#include <span>
 #include <atomic>
 #include <vector>
 #include <string_view>
@@ -187,12 +188,7 @@ namespace Tempest {
     ComponentSwizzle b = ComponentSwizzle::Identity;
     ComponentSwizzle a = ComponentSwizzle::Identity;
 
-    bool operator==(const ComponentMapping& other) const {
-      return r==other.r && g==other.g && b==other.b && a==other.a;
-      }
-    bool operator!=(const ComponentMapping& other) const {
-      return !(*this==other);
-      }
+    bool operator==(const ComponentMapping&) const = default;
     };
 
   //! Способы фильтрации текстуры.
@@ -259,19 +255,7 @@ namespace Tempest {
       mipFilter = f;
       }
 
-    bool operator==(const Sampler& s) const {
-      return minFilter==s.minFilter &&
-             magFilter==s.magFilter &&
-             mipFilter==s.mipFilter &&
-             uClamp   ==s.uClamp    &&
-             vClamp   ==s.vClamp    &&
-             wClamp   ==s.wClamp    &&
-             anisotropic==s.anisotropic;
-      }
-
-    bool operator!=(const Sampler& s) const {
-      return !(*this==s);
-      }
+    bool operator==(const Sampler&) const = default;
     };
 
   namespace Detail {
@@ -579,6 +563,9 @@ namespace Tempest {
         virtual void endRendering() = 0;
 
         virtual void barrier(const SyncDesc& sync, const BarrierDesc* desc, size_t cnt) = 0;
+        void barrier(const SyncDesc& sync, std::span<const BarrierDesc> desc) {
+          barrier(sync, desc.data(), desc.size());
+          }
 
         virtual void generateMipmap(Texture& image, uint32_t texWidth, uint32_t texHeight, uint32_t mipLevels) = 0;
         virtual void copy(Buffer& dest, size_t offset, Texture& src, uint32_t width, uint32_t height, uint32_t mip) = 0;
@@ -634,6 +621,9 @@ namespace Tempest {
       virtual Swapchain* createSwapchain(SystemApi::Window* w,AbstractGraphicsApi::Device *d) = 0;
 
       virtual PPipeline  createPipeline(Device* d, const RenderState &st, Topology tp, const Shader* const* sh, size_t cnt)=0;
+      PPipeline createPipeline(Device* d, const RenderState& st, Topology tp, std::span<const Shader* const> sh) {
+        return createPipeline(d, st, tp, sh.data(), sh.size());
+        }
 
       virtual PCompPipeline createComputePipeline(Device* d, Shader* shader)=0;
 

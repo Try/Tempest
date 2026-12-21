@@ -75,10 +75,6 @@ void Log::flush(Context& ctx, char *&out, size_t &count) {
     }
   }
 
-void Log::printImpl(Context& ctx, char* out, size_t count) {
-  flush(ctx,out,count);
-  }
-
 void Log::write(Context& ctx, char *&out, size_t &count, const std::string &msg) {
   write(ctx,out,count,msg.c_str());
   }
@@ -133,30 +129,6 @@ void Log::write(Context& ctx, char*& out, size_t& count, std::thread::id msg) {
   write(ctx,out,count,uint64_t(h(msg)));
   }
 
-void Log::write(Context& ctx, char*& out, size_t& count, int16_t msg){
-  writeInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char *&out, size_t& count, uint16_t msg) {
-  writeUInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char*& out, size_t& count, const int32_t& msg){
-  writeInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char*& out, size_t& count, const uint32_t& msg) {
-  writeUInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char*& out, size_t& count, const int64_t& msg) {
-  writeInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char*& out, size_t& count, const uint64_t& msg) {
-  writeUInt(ctx,out,count,msg);
-  }
-
 void Log::write(Context& ctx, char*& out, size_t& count, const char* msg){
   while(*msg) {
     if(count<=1)
@@ -180,33 +152,4 @@ void Log::write(Context& ctx, char *&out, size_t &count, char msg) {
   ++out;
   ++msg;
   --count;
-  }
-
-void Log::write(Context& ctx, char *&out, size_t &count, int8_t msg) {
-  writeInt(ctx,out,count,msg);
-  }
-
-void Log::write(Context& ctx, char *&out, size_t &count, uint8_t msg) {
-  writeUInt(ctx,out,count,msg);
-  }
-
-template< class T >
-void Log::writeInt(Context& ctx, char*& out, size_t& count, T msg){
-  char sym[32];
-  sym[sizeof(sym)-1] = '\0';
-  int pos = sizeof(sym)-2;
-
-  if(msg<0){
-    write(ctx,out,count,'-');
-    msg = -msg;
-    }
-
-  while(pos>=0){
-    sym[pos] = msg%10+'0';
-    msg/=10;
-    if(msg==0)
-      break;
-    --pos;
-    }
-  write(ctx,out,count,sym+pos);
   }

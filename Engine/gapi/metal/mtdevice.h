@@ -8,7 +8,6 @@
 #include <Metal/Metal.hpp>
 #include <Foundation/Foundation.hpp>
 
-#include "../utility/compiller_hints.h"
 #include "gapi/shaderreflection.h"
 #include "gapi/metal/mtsync.h"
 #include "gapi/metal/mtsamplercache.h"
@@ -308,7 +307,7 @@ class MtDevice : public AbstractGraphicsApi::Device {
   };
 
 inline void mtAssert(void* obj, NS::Error* err = nullptr) {
-  if(T_LIKELY(obj!=nullptr))
+  if(obj != nullptr) [[likely]]
     return;
   MtDevice::handleError(err);
   throw std::system_error(GraphicsErrc::OutOfVideoMemory);

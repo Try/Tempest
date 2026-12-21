@@ -2,6 +2,8 @@
 
 #include "videobuffer.h"
 
+#include <span>
+
 namespace Tempest {
 
 class StorageBuffer {
@@ -16,6 +18,10 @@ class StorageBuffer {
 
     template<class T>
     void   update(const std::vector<T>& v)                      { return impl.update(v.data(),0,v.size()*sizeof(T)); }
+    template <class T, size_t N>
+    void   update(std::span<T, N> data, size_t offset = 0) {
+      impl.update(data.data(), offset, data.size_bytes());
+      }
     void   update(const void* data, size_t offset, size_t size) { return impl.update(data,offset,size); }
 
   private:

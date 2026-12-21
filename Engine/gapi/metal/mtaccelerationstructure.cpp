@@ -5,8 +5,6 @@
 #include "mtdevice.h"
 #include "mtbuffer.h"
 
-#include "utility/compiller_hints.h"
-
 #include <Tempest/Log>
 #include <unordered_map>
 

@@ -260,17 +260,17 @@ void Painter::implDrawRect(int x1, int y1, int x2, int y2, float u1, float v1, f
     implBrush(s.br);
     }
 
-  if(T_LIKELY(s.tr.mat.type()==Transform::T_AxisAligned)) {
+  if(s.tr.mat.type()==Transform::T_AxisAligned) [[likely]] {
     s.tr.mat.map(x1,y1, x1,y1);
     s.tr.mat.map(x2,y2, x2,y2);
-    if(T_UNLIKELY(x1>=x2)) {
-      if(T_UNLIKELY(x1==x2))
+    if(x1>=x2) [[unlikely]] {
+      if(x1 == x2) [[unlikely]]
         return;
       std::swap(x1,x2);
       std::swap(u1,u2);
       }
-    if(T_UNLIKELY(y1>=y2)) {
-      if(T_UNLIKELY(y1==y2))
+    if(y1>=y2) [[unlikely]] {
+      if(y1 == y2) [[unlikely]]
         return;
       std::swap(y1,y2);
       std::swap(v1,v2);

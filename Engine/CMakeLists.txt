@@ -62,6 +62,7 @@ if(TEMPEST_BUILD_SHARED)
 else()
   add_library(${PROJECT_NAME} STATIC)
 endif()
+target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
 
 ### Target platform
 if(WIN32)
@@ -332,6 +333,9 @@ file(GLOB_RECURSE SOURCES
 
 if(APPLE OR IOS)
   enable_language(OBJCXX)
+  set_target_properties(${PROJECT_NAME} PROPERTIES
+    OBJCXX_STANDARD ${CMAKE_CXX_STANDARD}
+    OBJCXX_STANDARD_REQUIRED ON)
   file(GLOB_RECURSE ObjCSOURCES
     "*.mm"
     "**/*.mm")

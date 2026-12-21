@@ -191,7 +191,7 @@ void VectorImage::Mesh::update(Device& dev, const VectorImage& src, BufferHeap h
     auto& p = src.pipelineOf(dev,b);
     ux.pipeline = &p;
 
-    if(T_LIKELY(b.hasImg)) {
+    if(b.hasImg) [[likely]] {
       Sampler s = Sampler::bilinear();
       if(b.tex.brush) {
         s.uClamp   = b.tex.clamp;
@@ -218,12 +218,12 @@ void VectorImage::Mesh::draw(Encoder<CommandBuffer>& cmd) const {
 
     if(b.texture) {
       ComponentMapping mapping;
-      if(T_UNLIKELY(b.format==TextureFormat::R8 || b.format==TextureFormat::R16 || b.format==TextureFormat::R32F)) {
+      if(b.format==TextureFormat::R8 || b.format==TextureFormat::R16 || b.format==TextureFormat::R32F) [[unlikely]] {
         mapping.r = ComponentSwizzle::R;
         mapping.g = ComponentSwizzle::R;
         mapping.b = ComponentSwizzle::R;
         }
-      else if(T_UNLIKELY(b.format==TextureFormat::RG8 || b.format==TextureFormat::RG16 || b.format==TextureFormat::RG32F)) {
+      else if(b.format==TextureFormat::RG8 || b.format==TextureFormat::RG16 || b.format==TextureFormat::RG32F) [[unlikely]] {
         mapping.r = ComponentSwizzle::R;
         mapping.g = ComponentSwizzle::R;
         mapping.b = ComponentSwizzle::R;

@@ -6,8 +6,6 @@
 #include <Tempest/StorageBuffer>
 #include <cassert>
 
-#include "utility/compiller_hints.h"
-
 using namespace Tempest;
 
 Encoder<Tempest::CommandBuffer>::Encoder(Tempest::CommandBuffer* ow)
@@ -236,7 +234,7 @@ void Encoder<CommandBuffer>::setFramebuffer(std::initializer_list<AttachmentDesc
   }
 
 void Encoder<CommandBuffer>::setFramebuffer(std::initializer_list<AttachmentDesc> rd) {
-  if(T_LIKELY(rd.size()>0)) {
+  if(rd.size()>0) [[likely]] {
     implSetFramebuffer(rd.begin(),rd.size(),nullptr);
     return;
     }
@@ -262,7 +260,7 @@ void Tempest::Encoder<Tempest::CommandBuffer>::implSetFramebuffer(const Attachme
     throw IncompleteFboException();
 
   uint32_t w, h;
-  if(T_UNLIKELY(rtSize==0)) {
+  if(rtSize==0) [[unlikely]] {
     w = uint32_t(zd->zbuffer->w());
     h = uint32_t(zd->zbuffer->h());
     } else {
