@@ -15,6 +15,7 @@ EventDispatcher::EventDispatcher(Widget &root)
   }
 
 void EventDispatcher::dispatchMouseDown(Widget& wnd, MouseEvent &e) {
+  MouseDownDispatch press{mouseDownInProgress,wnd.selfReference()};
   ++mouseEvCount;
   const uint64_t prevEvCount = mouseEvCount;
 
@@ -32,7 +33,7 @@ void EventDispatcher::dispatchMouseDown(Widget& wnd, MouseEvent &e) {
     if(!i->bind(wnd))
       continue;
     btn = implDispatch(*i,e1);
-    if(e1.isAccepted())
+    if(e1.isAccepted() || press.canceled)
       break;
     if(e1.type()==MouseEvent::MouseDown) {
       mouseLast    = btn;
@@ -41,8 +42,14 @@ void EventDispatcher::dispatchMouseDown(Widget& wnd, MouseEvent &e) {
       }
     }
 
-  if(!e1.isAccepted())
+  if(!e1.isAccepted() && !press.canceled)
     btn = implDispatch(wnd,e1);
+
+  if(press.canceled) {
+    MouseCapture capture{e.button,e.mouseID,btn,press.root};
+    cancelMouseButton(capture);
+    return;
+    }
 
   if(prevEvCount!=mouseEvCount) {
     mouseLastTime = 0;
@@ -56,7 +63,7 @@ void EventDispatcher::dispatchMouseDown(Widget& wnd, MouseEvent &e) {
     mouseLastId   = e.mouseID;
     }
 
-  reset(e.mouseID, e.button, btn);
+  reset(e.mouseID, e.button, btn, press.root);
 
   if(auto w = btn.lock()) {
     if(w->widget->focusPolicy() & ClickFocus) {
@@ -77,8 +84,41 @@ void EventDispatcher::dispatchMouseUp(Widget& /*wnd*/, MouseEvent &e) {
                    mkModifier(),
                    e.delta,
                    e.mouseID,
-                   Event::MouseUp );
+                   Event::MouseUp,
+                   e.isCanceled() );
     w->widget->mouseUpEvent(e1);
+    }
+  }
+
+void EventDispatcher::dispatchMouseCancel(Widget& wnd) {
+  const std::weak_ptr<Widget::Ref> root = wnd.selfReference();
+  // A mouse-down callback can end capture before its target is recorded.
+  for(auto* press=mouseDownInProgress; press!=nullptr; press=press->previous) {
+    if(!press->root.owner_before(root) && !root.owner_before(press->root))
+      press->canceled = true;
+    }
+  std::vector<MouseCapture> canceled;
+  for(auto it=mouseUp.begin(); it!=mouseUp.end();) {
+    if(!it->root.owner_before(root) && !root.owner_before(it->root)) {
+      canceled.push_back(*it);
+      it = mouseUp.erase(it);
+      } else {
+      ++it;
+      }
+    }
+  mouseLast.reset();
+  mouseLastBtn  = Event::ButtonNone;
+  mouseLastTime = 0;
+
+  // Remove all the held entries before dispatching callbacks, which can reenter.
+  for(auto& i : canceled)
+    cancelMouseButton(i);
+  }
+
+void EventDispatcher::cancelMouseButton(MouseCapture& capture) {
+  if(auto w = capture.ref.lock()) {
+    MouseEvent e(-1,-1,capture.button,mkModifier(),0,capture.id,Event::MouseUp,true);
+    w->widget->mouseUpEvent(e);
     }
   }
 
@@ -569,7 +609,8 @@ std::shared_ptr<Widget::Ref> EventDispatcher::lock(int id, Event::MouseButton bu
   return nullptr;
   }
 
-std::weak_ptr<Widget::Ref> EventDispatcher::reset(int id, Event::MouseButton button, const std::weak_ptr<Widget::Ref>& w) {
+std::weak_ptr<Widget::Ref> EventDispatcher::reset(int id, Event::MouseButton button, const std::weak_ptr<Widget::Ref>& w,
+                                                   const std::weak_ptr<Widget::Ref>& root) {
   for(auto i=mouseUp.begin(); i!=mouseUp.end(); ++i)
     if(i->id==id && i->button==button) {
       auto ptr = i->ref;
@@ -577,11 +618,12 @@ std::weak_ptr<Widget::Ref> EventDispatcher::reset(int id, Event::MouseButton but
         mouseUp.erase(i);
         } else {
         i->ref = w;
+        i->root = root;
         }
       return ptr.lock();
       }
   if(!w.expired())
-    mouseUp.push_back({button,id,w});
+    mouseUp.push_back({button,id,w,root});
   return {};
   }
 
