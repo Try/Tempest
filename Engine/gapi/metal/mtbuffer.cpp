@@ -3,8 +3,6 @@
 #include "mtbuffer.h"
 #include "mtdevice.h"
 
-#include "utility/compiller_hints.h"
-
 using namespace Tempest::Detail;
 
 MtBuffer::MtBuffer() {
@@ -48,7 +46,7 @@ MtBuffer& MtBuffer::operator =(MtBuffer&& other) {
   }
 
 void MtBuffer::update(const void *data, size_t off, size_t size) {
-  if(T_LIKELY(impl->storageMode()!=MTL::StorageModePrivate)) {
+  if(impl->storageMode()!=MTL::StorageModePrivate) [[likely]] {
     implUpdate(data,off,size);
     return;
     }
