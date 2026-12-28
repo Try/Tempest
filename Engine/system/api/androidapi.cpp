@@ -53,6 +53,8 @@ struct TouchPoint {
   Point   movePos, moveLast;
   };
 static std::vector<TouchPoint> touches;
+// Pressed (true) and released (false) events of the Back button; queued for the same reason
+static std::vector<bool>       backKeys;
 
 static void pressTouch(int32_t id, Point pos) {
   size_t slot = 0;
@@ -176,6 +178,12 @@ void AndroidApi::onAppCmd(void*, int32_t cmd) {
 
 int32_t AndroidApi::onInputEvent(const void* input) {
   const auto event = static_cast<const AInputEvent*>(input);
+  if(AInputEvent_getType(event)==AINPUT_EVENT_TYPE_KEY && AKeyEvent_getKeyCode(event)==AKEYCODE_BACK) {
+    // Unhandled, it would finish the activity
+    if(AKeyEvent_getRepeatCount(event)==0)
+      backKeys.push_back(AKeyEvent_getAction(event)==AKEY_EVENT_ACTION_DOWN);
+    return 1;
+    }
   if(AInputEvent_getType(event)!=AINPUT_EVENT_TYPE_MOTION ||
      (AInputEvent_getSource(event) & AINPUT_SOURCE_TOUCHSCREEN)!=AINPUT_SOURCE_TOUCHSCREEN)
     return 0;
@@ -208,6 +216,18 @@ int32_t AndroidApi::onInputEvent(const void* input) {
       return 0;
     }
   return 1;
+  }
+
+bool AndroidApi::processKeyEvents() {
+  if(mainWindow==nullptr || isExit.load() || backKeys.empty())
+    return false;
+  const bool down = backKeys.front();
+  backKeys.erase(backKeys.begin());
+  KeyEvent e(Event::K_ESCAPE,Event::M_NoModifier,down ? Event::KeyDown : Event::KeyUp);
+  if(down)
+    SystemApi::dispatchKeyDown(*mainWindow,e,AKEYCODE_BACK); else
+    SystemApi::dispatchKeyUp  (*mainWindow,e,AKEYCODE_BACK);
+  return true;
   }
 
 bool AndroidApi::processTouchEvents(AppCallBack& cb) {
@@ -277,6 +297,7 @@ SystemApi::Window* AndroidApi::implCreateWindow(Tempest::Window* owner, ShowMode
 void AndroidApi::implDestroyWindow(SystemApi::Window*) {
   mainWindow = nullptr;
   touches.clear();
+  backKeys.clear();
   }
 
 void AndroidApi::implExit() {
@@ -335,7 +356,7 @@ void AndroidApi::implProcessEvents(AppCallBack& cb) {
   if(isExit.load())
     return;
 
-  if(processTouchEvents(cb))
+  if(processKeyEvents() || processTouchEvents(cb))
     return;
 
   int                  pending = 0;
