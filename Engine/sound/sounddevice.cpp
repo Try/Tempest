@@ -197,6 +197,16 @@ std::vector<SoundDevice::Props> SoundDevice::devices() {
   return ret;
   }
 
+void SoundDevice::setPaused(bool paused) {
+  auto&                       list = PhysicalDeviceList::inst();
+  std::lock_guard<std::mutex> guard(list.sync);
+  if(auto v = list.val.lock()) {
+    if(paused)
+      alcDevicePauseSOFT(v->dev); else
+      alcDeviceResumeSOFT(v->dev);
+    }
+  }
+
 SoundEffect SoundDevice::load(const char *fname) {
   Tempest::Sound s(fname);
   return load(s);

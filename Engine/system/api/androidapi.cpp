@@ -6,6 +6,7 @@
 
 #include <Tempest/Event>
 #include <Tempest/Log>
+#include <Tempest/SoundDevice>
 #include <Tempest/Window>
 
 #include <android/native_activity.h>
@@ -109,6 +110,9 @@ void AndroidApi::updateFocus() {
   if(active==next)
     return;
   active = next;
+#if defined(TEMPEST_BUILD_AUDIO)
+  SoundDevice::setPaused(!active);
+#endif
   if(mainWindow!=nullptr) {
     FocusEvent event(active,Event::FocusReason::UnknownReason);
     AndroidApi::dispatchFocus(*mainWindow,event);
