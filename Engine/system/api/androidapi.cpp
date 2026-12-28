@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <dlfcn.h>
 #include <exception>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -360,6 +361,37 @@ void AndroidApi::implSetWindowTitle(SystemApi::Window*, const char*) {
   // TODO: update the activity title through JNI.
   }
 
+// Command line arguments, from a string array in the launch intent: am start --esa args -a,-b
+static std::vector<std::string> intentArguments() {
+  std::vector<std::string> ret;
+  JavaVM* vm  = app->activity->vm;
+  JNIEnv* env = nullptr;
+  if(vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)
+    return ret;
+
+  const jobject   activity  = app->activity->clazz;
+  const jmethodID getIntent = env->GetMethodID(env->GetObjectClass(activity),"getIntent","()Landroid/content/Intent;");
+  const jobject   intent    = env->CallObjectMethod(activity,getIntent);
+  if(intent!=nullptr) {
+    const jmethodID getExtra = env->GetMethodID(env->GetObjectClass(intent),"getStringArrayExtra","(Ljava/lang/String;)[Ljava/lang/String;");
+    const auto      args     = static_cast<jobjectArray>(env->CallObjectMethod(intent,getExtra,env->NewStringUTF("args")));
+    const jsize     count    = args!=nullptr ? env->GetArrayLength(args) : 0;
+    for(jsize i=0; i<count; ++i) {
+      const auto  str  = static_cast<jstring>(env->GetObjectArrayElement(args,i));
+      const char* utf8 = str!=nullptr ? env->GetStringUTFChars(str,nullptr) : nullptr;
+      if(utf8==nullptr)
+        continue;
+      ret.emplace_back(utf8);
+      env->ReleaseStringUTFChars(str,utf8);
+      }
+    }
+  if(env->ExceptionCheck())
+    env->ExceptionClear();
+  // Detaching also frees the local references
+  vm->DetachCurrentThread();
+  return ret;
+  }
+
 static int runMain() {
   Dl_info module = {};
   if(dladdr(reinterpret_cast<void*>(&android_main),&module)==0) {
@@ -382,9 +414,13 @@ static int runMain() {
     }
   // NativeActivity owns the library for the duration of android_main.
   dlclose(self);
-  char  arg0[] = "app";
-  char* argv[] = {arg0,nullptr};
-  return entry(1,argv);
+  std::vector<std::string> args = intentArguments();
+  args.insert(args.begin(),"app");
+  std::vector<char*> argv;
+  for(auto& i:args)
+    argv.push_back(i.data());
+  argv.push_back(nullptr);
+  return entry(int(args.size()),argv.data());
   }
 
 extern "C" void android_main(android_app* state) {
