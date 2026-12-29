@@ -118,6 +118,10 @@ void VboDyn() {
     ssbo.update(vboData2+1, 1*sizeof(vboData2[0]), 2*sizeof(vboData2[0]));
 
     device.readBytes(ssbo,readback,ssbo.byteSize());
+
+    if(TestOptions::nullGpu)
+      return;
+
     for(int i=0; i<3; ++i) {
       EXPECT_EQ(readback[i].x,vboData2[i].x);
       EXPECT_EQ(readback[i].y,vboData2[i].y);
@@ -147,6 +151,9 @@ void SsboDyn() {
 
     std::vector<T> data(eltCount);
     device.readBytes(ssbo,data.data(),data.size()*sizeof(T));
+
+    if(TestOptions::nullGpu)
+      return;
 
     size_t eqCount = 0;
     for(size_t i=0; i<eltCount; ++i) {
@@ -192,6 +199,9 @@ void SsboEmpty() {
     uint32_t result[2] = {uint32_t(-1), uint32_t(-1)};
     device.readBytes(ret, result, sizeof(result));
 
+    if(TestOptions::nullGpu)
+      return;
+
     EXPECT_EQ(result[0], 0);
     EXPECT_EQ(result[1], 0);
     }
@@ -231,6 +241,10 @@ void SsboCopy() {
 
     std::vector<iType> dstCpu(src.w()*src.h()*ccnt);
     device.readBytes(dst,dstCpu.data(),dstCpu.size()*sizeof(iType));
+
+    if(TestOptions::nullGpu)
+      return;
+
     for(size_t i=0; i<dstCpu.size(); i+=ccnt) {
       for(size_t b=0; b<ccnt; ++b){
         EXPECT_EQ(dstCpu[i+b],ref[b]);
@@ -280,12 +294,15 @@ void ArrayLength() {
     auto sync = device.submit(cmd);
     sync.wait();
 
-    uint32_t sz = 0;
-    device.readBytes(dst0, &sz, sizeof(sz));
-    EXPECT_EQ(sz, 6);
+    uint32_t sz0 = 0, sz1 = 0;
+    device.readBytes(dst0, &sz0, sizeof(sz0));
+    device.readBytes(dst1, &sz1, sizeof(sz1));
 
-    device.readBytes(dst1, &sz, sizeof(sz));
-    EXPECT_EQ(sz, 1234);
+    if(TestOptions::nullGpu)
+      return;
+
+    EXPECT_EQ(sz0, 6);
+    EXPECT_EQ(sz1, 1234);
     }
   catch(std::system_error& e) {
     if(e.code()==Tempest::GraphicsErrc::NoDevice)
@@ -411,6 +428,10 @@ void TesselationBasic(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -454,6 +475,10 @@ void GeomBasic(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -483,6 +508,10 @@ void Fbo(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -526,6 +555,10 @@ void Draw(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
 
     const uint32_t ccnt = Pixmap::componentCount(pm.format());
@@ -591,6 +624,10 @@ void InstanceIndex(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
 
     const uint32_t ccnt = Pixmap::componentCount(pm.format());
@@ -661,6 +698,10 @@ void Viewport(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
     }
   catch(std::system_error& e) {
@@ -710,6 +751,10 @@ void DepthWrite(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(textureCast<Texture2d&>(depth));
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
 
     auto ptr = reinterpret_cast<const uint16_t*>(pm.data());
@@ -764,6 +809,10 @@ void Uniforms(const char* outImage, bool useUbo) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
     }
   catch(std::system_error& e) {
@@ -804,6 +853,10 @@ void SSBOReadOnly(bool useUbo) {
 
     Vec4 ret = {};
     device.readBytes(out,&ret,sizeof(ret));
+
+    if(TestOptions::nullGpu)
+      return;
+
     EXPECT_EQ(ret,data);
     }
   catch(std::system_error& e) {
@@ -849,6 +902,10 @@ void UnboundSsbo() {
 
     std::vector<Vec4> ret(data.size());
     device.readBytes(out,ret.data(),sizeof(data[0])*data.size());
+
+    if(TestOptions::nullGpu)
+      return;
+
     EXPECT_EQ(ret,data);
     }
   catch(std::system_error& e) {
@@ -893,6 +950,9 @@ void SsboOverlap() {
 
     Buf output;
     device.readBytes(ssbo,&output,sizeof(output));
+
+    if(TestOptions::nullGpu)
+      return;
 
     EXPECT_EQ(buf.a,output.b);
     }
@@ -1071,6 +1131,10 @@ void AtomicImage(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(img);
+
+    if(TestOptions::nullGpu)
+      return;
+
     auto rgb = Pixmap(pm.w(), pm.h(), TextureFormat::RGBA8);
     std::memcpy(rgb.data(), pm.data(), pm.w()*pm.h()*sizeof(uint32_t));
     rgb.save(outImage);
@@ -1105,6 +1169,10 @@ void AtomicImage3D(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(img);
+
+    if(TestOptions::nullGpu)
+      return;
+
     auto rgb = Pixmap(pm.w(), pm.h(), TextureFormat::RGBA8);
     std::memcpy(rgb.data(), pm.data(), pm.w()*pm.h()*sizeof(uint32_t));
     rgb.save(outImage);
@@ -1165,6 +1233,10 @@ void MipMaps(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex,1);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
     }
   catch(std::system_error& e) {
@@ -1187,6 +1259,9 @@ void S3TC(const char* /*outImage*/) {
 
     auto dst = device.readPixels(tex);
     EXPECT_EQ(dst.format(),TextureFormat::DXT5);
+
+    if(TestOptions::nullGpu)
+      return;
 
     // EXPECT_EQ(dst.dataSize(),src.dataSize());
     EXPECT_TRUE(std::memcmp(dst.data(),src.data(),dst.dataSize())==0);
@@ -1247,6 +1322,9 @@ void SsboWrite() {
 
     Vec4 outputCpu[3] = {};
     device.readBytes(csOut,outputCpu,sizeof(outputCpu));
+
+    if(TestOptions::nullGpu)
+      return;
 
     for(size_t i=0; i<3; ++i) {
       EXPECT_EQ(outputCpu[i].x,vboData[i].x);
@@ -1331,6 +1409,9 @@ void ComponentSwizzle() {
     auto ref = reinterpret_cast<const uint8_t*>(pm.data());
     auto ret = device.readPixels(fbo);
 
+    if(TestOptions::nullGpu)
+      return;
+
     auto    p   = reinterpret_cast<uint8_t*>(ret.data());
     for(int i=0; i<4; ++i) {
       EXPECT_EQ(p[i*4+0], ref[i]);
@@ -1384,6 +1465,9 @@ void PushRemapping() {
     Vec4 outputCpu = {};
     device.readBytes(output,&outputCpu,sizeof(outputCpu));
 
+    if(TestOptions::nullGpu)
+      return;
+
     EXPECT_EQ(outputCpu,Vec4(1,1,1,1));
     }
   catch(std::system_error& e) {
@@ -1425,6 +1509,10 @@ void PushRemappingGr(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
 
     const uint32_t ccnt = Pixmap::componentCount(pm.format());
@@ -1500,6 +1588,10 @@ void ArrayedTextures(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(ret);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1551,6 +1643,10 @@ void ArrayedImages(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(ret);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1602,6 +1698,10 @@ void ArrayedSsbo(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(ret);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1686,6 +1786,10 @@ void Bindless(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(ret);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1750,6 +1854,10 @@ void Bindless2(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(ret);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1817,6 +1925,10 @@ void UnusedDescriptor(const char* outImg) {
       sync.wait();
 
       auto pm = device.readPixels(ret);
+
+      if(TestOptions::nullGpu)
+        return;
+
       pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1925,6 +2037,10 @@ void RayQuery(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -1979,6 +2095,10 @@ void RayQueryFace(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
 
     const uint32_t* px = reinterpret_cast<const uint32_t*>(pm.data());
@@ -2028,6 +2148,10 @@ void MeshShader(const char* outImg) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImg);
     }
   catch(std::system_error& e) {
@@ -2129,6 +2253,9 @@ void MeshComputePrototype(const char* outImg) {
     std::vector<uint32_t> flatCpu(flat.byteSize()/4);
     device.readBytes(flat,flatCpu.data(),flat.byteSize());
 
+    if(TestOptions::nullGpu)
+      return;
+
     EXPECT_EQ(meshCpu[1],5);
     for(uint32_t i=0; i<meshCpu[1]; ++i) {
       uint32_t self = meshCpu[4+i*3+0];
@@ -2204,6 +2331,9 @@ void DispathIndirect() {
 
     Vec4 outputCpu[3] = {};
     device.readBytes(output,outputCpu,sizeof(outputCpu));
+
+    if(TestOptions::nullGpu)
+      return;
 
     for(size_t i=0; i<3; ++i)
       EXPECT_EQ(outputCpu[i],inputCpu[i]);

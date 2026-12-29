@@ -8,6 +8,8 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock-matchers.h>
 
+#include "utils/testoptions.h"
+
 #include "gapi_test_common.h"
 #include "gapi_test_sync.h"
 
@@ -321,6 +323,10 @@ TEST(VulkanApi,BindlessDescriptorSetCache) {
 
   device.submit(cmd).wait();
   auto result = device.readPixels(ret);
+
+  if(TestOptions::nullGpu)
+    return;
+
   EXPECT_EQ(0, std::memcmp(pixel.data(),result.data(),4));
 #endif
   }

@@ -14,6 +14,8 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock-matchers.h>
 
+#include "utils/testoptions.h"
+
 using namespace Tempest;
 
 class PainterTest : public ::testing::Test {
@@ -41,6 +43,10 @@ class PainterTest : public ::testing::Test {
       std::snprintf(buf,sizeof(buf),"%s-%s.png",tcase,name);
 
       auto pm = device.readPixels(fbo);
+
+      if(TestOptions::nullGpu)
+        return;
+
       pm.save(buf);
       }
 

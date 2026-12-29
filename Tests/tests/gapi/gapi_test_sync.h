@@ -13,6 +13,7 @@
 #include <gmock/gmock-matchers.h>
 
 #include "utils/imagevalidator.h"
+#include "utils/testoptions.h"
 
 namespace GapiTestSync {
 
@@ -62,6 +63,10 @@ void DispathToDraw(const char* outImage) {
     sync.wait();
 
     auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
     pm.save(outImage);
 
     ImageValidator val(pm);
@@ -121,6 +126,9 @@ void DrawToDispath() {
 
     std::vector<Vec4> pm(tex.w()*tex.h());
     device.readBytes(ssbo,pm.data(),pm.size()*sizeof(pm[0]));
+
+    if(TestOptions::nullGpu)
+      return;
 
     ImageValidator val(pm,tex.w());
     for(int32_t y=0; y<tex.h(); ++y)
