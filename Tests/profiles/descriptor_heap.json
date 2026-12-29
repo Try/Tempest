@@ -23,22 +23,22 @@
           "robustBufferAccessUpdateAfterBind": true
         },
         "VkPhysicalDeviceDescriptorHeapPropertiesEXT": {
-          "samplerHeapAlignment": 64,
+          "samplerHeapAlignment": 32,
           "resourceHeapAlignment": 64,
-          "maxSamplerHeapSize": 131072,
+          "maxSamplerHeapSize": 32768,
           "maxResourceHeapSize": 67108864,
-          "minSamplerHeapReservedRange": 1024,
-          "minSamplerHeapReservedRangeWithEmbedded": 32768,
-          "minResourceHeapReservedRange": 65536,
-          "samplerDescriptorSize": 16,
+          "minSamplerHeapReservedRange": 768,
+          "minSamplerHeapReservedRangeWithEmbedded": 12288,
+          "minResourceHeapReservedRange": 98304,
+          "samplerDescriptorSize": 8,
           "imageDescriptorSize": 32,
-          "bufferDescriptorSize": 32,
-          "samplerDescriptorAlignment": 16,
-          "imageDescriptorAlignment": 32,
+          "bufferDescriptorSize": 64,
+          "samplerDescriptorAlignment": 4,
+          "imageDescriptorAlignment": 16,
           "bufferDescriptorAlignment": 32,
-          "maxPushDataSize": 256,
-          "maxDescriptorHeapEmbeddedSamplers": 2048,
-          "samplerYcbcrConversionCount": 1
+          "maxPushDataSize": 384,
+          "maxDescriptorHeapEmbeddedSamplers": 2032,
+          "samplerYcbcrConversionCount": 2
         }
       }
     }
@@ -48,7 +48,7 @@
       "version": 1,
       "api-version": "1.4.0",
       "label": "Tempest descriptor heap",
-      "description": "Mock device with a 128 KiB sampler heap and a 64 MiB resource heap. Both heap alignments match the mock ICD, which assigns 64-byte-aligned device addresses at buffer creation, independently of memory binding.",
+      "description": "Sampler, image and buffer descriptors have distinct sizes and alignments. Buffers determine the shared resource stride. The sampler and resource heaps require 32-byte and 64-byte alignment respectively. The mock ICD assigns 64-byte-aligned addresses at buffer creation, satisfying both.",
       "capabilities": ["descriptorHeap"]
     }
   }
