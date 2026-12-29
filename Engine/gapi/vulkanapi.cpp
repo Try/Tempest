@@ -78,7 +78,7 @@ static const std::initializer_list<const char*>& checkValidationLayerSupport() {
   }
 
 static std::vector<VkExtensionProperties> instExtensionsList() {
-  uint32_t extensionCount;
+  uint32_t extensionCount = 0;
   vkEnumerateInstanceExtensionProperties(nullptr, &extensionCount, nullptr);
 
   std::vector<VkExtensionProperties> ext(extensionCount);
@@ -159,6 +159,11 @@ struct Tempest::VulkanApi::Impl {
       }
 
     VkResult ret = vkCreateInstance(&createInfo,nullptr,&instance);
+    if(ret==VK_ERROR_INCOMPATIBLE_DRIVER) {
+      instance = VK_NULL_HANDLE;
+      Log::d("VulkanApi: no compatible Vulkan driver");
+      return;
+      }
     if(ret!=VK_SUCCESS)
       throw std::system_error(Tempest::GraphicsErrc::NoDevice);
 
@@ -233,6 +238,9 @@ VulkanApi::~VulkanApi(){
 
 std::vector<AbstractGraphicsApi::Props> VulkanApi::devices() const {
   std::vector<Tempest::AbstractGraphicsApi::Props> devList;
+  if(impl->instance==VK_NULL_HANDLE)
+    return devList;
+
   uint32_t deviceCount = 0;
   vkEnumeratePhysicalDevices(impl->instance, &deviceCount, nullptr);
 
@@ -255,6 +263,9 @@ std::vector<AbstractGraphicsApi::Props> VulkanApi::devices() const {
   }
 
 AbstractGraphicsApi::Device* VulkanApi::createDevice(std::string_view gpuName) {
+  if(impl->instance==VK_NULL_HANDLE)
+    throw std::system_error(Tempest::GraphicsErrc::NoDevice);
+
   uint32_t deviceCount = 0;
   vkEnumeratePhysicalDevices(impl->instance, &deviceCount, nullptr);
 
