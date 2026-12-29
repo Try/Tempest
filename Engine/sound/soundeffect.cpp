@@ -44,6 +44,7 @@ struct SoundEffect::Impl {
 
     alSourceiDirect(ctx, source, AL_BUFFER, stream);
     alSourcefDirect(ctx, source, AL_REFERENCE_DISTANCE, 0);
+    setupResampler(ctx);
     }
 
   Impl(SoundDevice &dev, std::unique_ptr<SoundProducer> &&psrc)
@@ -67,6 +68,7 @@ struct SoundEffect::Impl {
 
     alSourceiDirect(ctx, source, AL_BUFFER, stream);
     alSourcefDirect(ctx, source, AL_REFERENCE_DISTANCE, 0);
+    setupResampler(ctx);
     }
 
   ~Impl() {
@@ -79,6 +81,12 @@ struct SoundEffect::Impl {
     if(stream!=0) {
       alDeleteBuffersDirect(ctx, 1, &stream);
       }
+    }
+
+  void setupResampler(ALCcontext* ctx) {
+    // default 4-point Gaussian dampens high frequencies; the last one in the list is the most accurate
+    const ALint count = alGetIntegerDirect(ctx, AL_NUM_RESAMPLERS_SOFT);
+    alSourceiDirect(ctx, source, AL_SOURCE_RESAMPLER_SOFT, count - 1);
     }
 
   static ALsizei bufferCallback(ALvoid *userptr, ALvoid *sampledata, ALsizei numbytes) noexcept {
