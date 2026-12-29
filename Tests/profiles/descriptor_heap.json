@@ -9,6 +9,9 @@
         "VkPhysicalDeviceBufferDeviceAddressFeatures": {
           "bufferDeviceAddress": true
         },
+        "VkPhysicalDeviceRobustness2FeaturesEXT": {
+          "nullDescriptor": false
+        },
         "VkPhysicalDeviceDescriptorHeapFeaturesEXT": {
           "descriptorHeap": true,
           "descriptorHeapCaptureReplay": false
