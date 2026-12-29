@@ -384,6 +384,9 @@ void PsoTess() {
     GraphicsApi api{ApiFlags::Validation};
     Device      device(api);
 
+    if(!device.properties().tesselationShader)
+      return;
+
     auto tese = device.shader("shader/tess.tese.sprv");
     auto tesc = device.shader("shader/tess.tesc.sprv");
 
@@ -407,6 +410,9 @@ void TesselationBasic(const char* outImg) {
     Device      device(api);
 
     auto vbo  = device.vbo<Vertex>({{-1, 1},{0,-1},{1,1}});
+
+    if(!device.properties().tesselationShader)
+      return;
 
     auto tese = device.shader("shader/tess_basic.tese.sprv");
     auto tesc = device.shader("shader/tess_basic.tesc.sprv");
