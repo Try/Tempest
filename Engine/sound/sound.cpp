@@ -319,7 +319,8 @@ void Sound::decodeAdPcm(const FmtChunk& fmt, const uint8_t* src, uint32_t dataSi
     sample += block_pcm_samples;
     }
 
-  initData(reinterpret_cast<char*>(dest.data()),AL_FORMAT_MONO16,dest.size(),fmt.samplesPerSec);
+  int format = (fmt.channels == 1) ? AL_FORMAT_MONO16 : AL_FORMAT_STEREO16;
+  initData(reinterpret_cast<char*>(dest.data()), format, dest.size(), fmt.samplesPerSec);
   }
 
 int Sound::decodeAdPcmBlock(int16_t *outbuf, const uint8_t *inbuf, size_t inbufsize, uint16_t channels) {
