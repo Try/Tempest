@@ -47,7 +47,7 @@ int main(int argc, char *argv[]) {
     const auto profiles = dir / "profiles";
     if(profile.find_first_of("/\\:")!=std::string::npos ||
        !std::filesystem::is_regular_file(profiles / (profile+".json"))) {
-      std::fprintf(stderr,"Unknown Vulkan profile: %s\n",profile.c_str());
+      std::fprintf(stderr, "Unknown Vulkan profile: %s\n",profile.c_str());
       return EXIT_FAILURE;
       }
 #ifdef _WIN32
