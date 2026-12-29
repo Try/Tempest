@@ -1287,10 +1287,8 @@ void SsboWrite() {
     GraphicsApi api{ApiFlags::Validation};
     Device      device(api);
 
-    if(!device.properties().storeAndAtomicVs) {
-      Log::d("Skipping graphics testcase: storeAndAtomicVs is not supported");
+    if(!device.properties().storeAndAtomicVs)
       return;
-      }
 
     // setup draw-pipeline
     auto vbo    = device.vbo(vboData,3);

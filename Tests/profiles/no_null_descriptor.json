@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.khronos.org/vulkan/profiles-0.8.2-357.json#",
+  "capabilities": {
+    "no_null_descriptor": {
+      "extensions": {
+        "VK_KHR_swapchain": 1,
+        "VK_EXT_robustness2": 1
+      },
+      "features": {
+        "VkPhysicalDeviceFeatures": {
+          "robustBufferAccess": true
+        },
+        "VkPhysicalDeviceRobustness2FeaturesEXT": {
+          "robustImageAccess2": true,
+          "nullDescriptor": false
+        }
+      },
+      "properties": {
+        "VkPhysicalDeviceMaintenance3Properties": {
+          "maxMemoryAllocationSize": 1073741824,
+          "maxPerSetDescriptors": 1024
+        }
+      }
+    }
+  },
+  "profiles": {
+    "VP_TEMPEST_no_null_descriptor": {
+      "version": 1,
+      "api-version": "1.2.0",
+      "label": "Tempest no null descriptor",
+      "description": "VulkanApi.SsboEmpty with robustness2 available but null descriptors disabled.",
+      "capabilities": [
+        "no_null_descriptor"
+      ]
+    }
+  }
+}
