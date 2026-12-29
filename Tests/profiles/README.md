@@ -1,16 +1,12 @@
-# Descriptor heap profile
+# Vulkan mock profiles
 
-With the Vulkan SDK Profiles layer installed, run this from the testsuite directory.
+Run these commands from the testsuite directory with the Vulkan SDK validation and Profiles layers installed.
 
 ```powershell
-./TempestTests.exe --null-gpu --profile=descriptor_heap --gtest_filter=VulkanApi.Vbo
+./TempestTests.exe --null-gpu --profile=descriptor_heap '--gtest_filter=VulkanApi.*'
 ```
 
-The build copies each JSON profile alongside the tests in the profiles directory.
-`--profile=<name>` selects `VP_TEMPEST_<name>` from `<name>.json` and disables
-portability emulation for this process. Omit `--null-gpu` to keep the normal driver.
+- `descriptor_heap` overrides the mock device's heap properties. The 1000-byte sampler reservation and 65568-byte resource reservation each end halfway through a slot.
 
-The SDK 1.4.357.0 layer warns about capabilities missing from the underlying
-mock driver but reports the configured features and descriptor heap sizes.
-The mock driver still supplies physical memory types and heaps.
-VulkanApi.Vbo checks device startup. It does not exercise descriptor heap commands.
+The build copies the JSON files into the profiles directory beside the executable.
+The mock driver provides physical memory types and heaps. Tests validate Vulkan calls and skip GPU result comparisons.

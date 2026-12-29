@@ -86,7 +86,7 @@ int main(int argc, char *argv[]) {
 #else
     constexpr char separator = ':';
 #endif
-    if(profile=="legacy" || profile=="no_null_descriptor") {
+    if(profile=="vulkan_1_0_minimal" || profile=="no_null_descriptor") {
       // Use only the device extensions and features specified by these profiles.
       if(!setEnv("VK_KHRONOS_PROFILES_SIMULATE_CAPABILITIES",
                  "SIMULATE_API_VERSION_BIT,SIMULATE_FEATURES_BIT,SIMULATE_PROPERTIES_BIT,SIMULATE_EXTENSIONS_BIT") ||

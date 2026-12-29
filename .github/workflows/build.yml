@@ -128,10 +128,15 @@ jobs:
         working-directory: build/testsuite
         run: |
           $env:VK_LAYER_PATH = "$env:VULKAN_SDK/Bin"
-          ./TempestTests.exe '--gtest_filter=VulkanApi.*' --null-gpu --profile=descriptor_heap 2>&1 | Tee-Object -Variable output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          function Invoke-VulkanTests($profileName, $filter) {
+            Write-Host "Running $filter with $profileName"
+            ./TempestTests.exe "--gtest_filter=$filter" --null-gpu "--profile=$profileName" 2>&1 | Tee-Object -Variable output
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          # The Profiles layer writes directly to the console.
-          if ($output -match 'PROFILES ERROR:') {
-            throw 'Vulkan profile setup failed.'
+            # The Profiles layer writes directly to the console.
+            if ($output -match 'PROFILES ERROR:') {
+              throw "Vulkan profile setup failed for $profileName."
+            }
           }
+
+          Invoke-VulkanTests descriptor_heap    'VulkanApi.*'
