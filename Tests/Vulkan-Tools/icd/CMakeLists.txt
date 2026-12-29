@@ -16,7 +16,7 @@
 # limitations under the License.
 # ~~~
 
-if (ANDROID OR MINGW)
+if (ANDROID)
     return()
 endif()
 
@@ -71,7 +71,11 @@ if(${CMAKE_CXX_COMPILER_ID} MATCHES "GNU|Clang")
     )
 endif()
 
-if(MSVC)
+if(MINGW)
+    # Match the Windows manifest and export the loader entry points.
+    set_target_properties(VkICD_mock_icd PROPERTIES PREFIX "")
+    target_sources(VkICD_mock_icd PRIVATE VkICD_mock_icd.def)
+elseif(MSVC)
     target_compile_options(VkICD_mock_icd PRIVATE /bigobj)
     target_compile_definitions(VkICD_mock_icd PRIVATE _CRT_SECURE_NO_WARNINGS)
     target_link_options(VkICD_mock_icd PRIVATE /DEF:${CMAKE_CURRENT_SOURCE_DIR}/${MOCK_ICD_NAME}.def)

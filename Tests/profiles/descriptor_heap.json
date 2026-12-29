@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.khronos.org/vulkan/profiles-0.8.2-357.json#",
+  "capabilities": {
+    "descriptorHeap": {
+      "extensions": {
+        "VK_EXT_descriptor_heap": 1
+      },
+      "features": {
+        "VkPhysicalDeviceBufferDeviceAddressFeatures": {
+          "bufferDeviceAddress": true
+        },
+        "VkPhysicalDeviceDescriptorHeapFeaturesEXT": {
+          "descriptorHeap": true,
+          "descriptorHeapCaptureReplay": false
+        }
+      },
+      "properties": {
+        "VkPhysicalDeviceMaintenance3Properties": {
+          "maxMemoryAllocationSize": 1073741824,
+          "maxPerSetDescriptors": 1024
+        },
+        "VkPhysicalDeviceDescriptorIndexingProperties": {
+          "robustBufferAccessUpdateAfterBind": true
+        },
+        "VkPhysicalDeviceDescriptorHeapPropertiesEXT": {
+          "samplerHeapAlignment": 64,
+          "resourceHeapAlignment": 64,
+          "maxSamplerHeapSize": 131072,
+          "maxResourceHeapSize": 67108864,
+          "minSamplerHeapReservedRange": 1024,
+          "minSamplerHeapReservedRangeWithEmbedded": 32768,
+          "minResourceHeapReservedRange": 65536,
+          "samplerDescriptorSize": 16,
+          "imageDescriptorSize": 32,
+          "bufferDescriptorSize": 32,
+          "samplerDescriptorAlignment": 16,
+          "imageDescriptorAlignment": 32,
+          "bufferDescriptorAlignment": 32,
+          "maxPushDataSize": 256,
+          "maxDescriptorHeapEmbeddedSamplers": 2048,
+          "samplerYcbcrConversionCount": 1
+        }
+      }
+    }
+  },
+  "profiles": {
+    "VP_TEMPEST_descriptor_heap": {
+      "version": 1,
+      "api-version": "1.4.0",
+      "label": "Tempest descriptor heap",
+      "description": "Mock device with a 128 KiB sampler heap and a 64 MiB resource heap. Both heap alignments match the mock ICD, which assigns 64-byte-aligned device addresses at buffer creation, independently of memory binding.",
+      "capabilities": ["descriptorHeap"]
+    }
+  }
+}

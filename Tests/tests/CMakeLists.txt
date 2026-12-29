@@ -151,7 +151,15 @@ target_sources(${PROJECT_NAME} PRIVATE
 set(BUILD_SHARED_LIBS ${BUILD_SHARED_MOLTEN_TEMPEST})
 add_subdirectory("${CMAKE_SOURCE_DIR}/../../Engine" build)
 
-if(TEMPEST_BUILD_VULKAN AND NOT ANDROID AND NOT MINGW)
+if(TEMPEST_BUILD_VULKAN)
+  file(GLOB PROFILES CONFIGURE_DEPENDS "../profiles/*.json")
+  foreach(PROFILE IN LISTS PROFILES)
+    get_filename_component(NAME "${PROFILE}" NAME)
+    file(GENERATE OUTPUT "$<TARGET_FILE_DIR:${PROJECT_NAME}>/profiles/${NAME}" INPUT "${PROFILE}")
+  endforeach()
+endif()
+
+if(TEMPEST_BUILD_VULKAN AND NOT ANDROID)
   add_subdirectory("../Vulkan-Tools/icd" mock_icd)
   add_dependencies(${PROJECT_NAME} VkICD_mock_icd)
 endif()

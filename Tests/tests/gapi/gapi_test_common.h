@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock-matchers.h>
 
+#include "utils/testoptions.h"
 #include "utils/imagevalidator.h"
 
 namespace GapiTestCommon {
@@ -932,6 +933,9 @@ void Compute() {
 
     Vec4 outputCpu[3] = {};
     device.readBytes(output,outputCpu,sizeof(outputCpu));
+
+    if(TestOptions::nullGpu)
+      return;
 
     for(size_t i=0; i<3; ++i)
       EXPECT_EQ(outputCpu[i],inputCpu[i]);

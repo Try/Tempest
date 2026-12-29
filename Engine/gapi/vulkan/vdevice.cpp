@@ -595,6 +595,7 @@ void VDevice::deviceProps(VkInstance instance, const bool hasDeviceFeatures2, Vk
     props.hasSync2                = (sync2.synchronization2==VK_TRUE);
     props.hasDynRendering         = (dynRendering.dynamicRendering==VK_TRUE);
     props.hasDeviceAddress        = (bdaFeatures.bufferDeviceAddress==VK_TRUE);
+    props.hasDescriptorHeap       = (dheapFeatures.descriptorHeap==VK_TRUE);
     props.raytracing.rayQuery     = (rayQueryFeatures.rayQuery==VK_TRUE);
     props.meshlets.taskShader     = (meshFeatures.taskShader==VK_TRUE);
     props.meshlets.meshShader     = (meshFeatures.meshShader==VK_TRUE);
