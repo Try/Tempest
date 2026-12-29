@@ -113,7 +113,7 @@ void VPushDescriptor::pushHeap(VkCommandBuffer cmd, uint32_t* indices, const Pus
 
   const auto numRes = lay.numResources();
   auto       ptr    = allocHeap(cmd, numRes, RES_ALLOC_SZ);
-  auto       mem    = numRes>0 ? dev.descAlloc.currentMemory() : DSharedPtr<VDescriptorHeap*>();
+  auto       mem    = lay.needResourceHeap() ? dev.descAlloc.currentMemory() : DSharedPtr<VDescriptorHeap*>();
 
   auto res = mem ? mem.handler->hptr : nullptr;
   res += ptr*resSize;
@@ -154,7 +154,7 @@ void VPushDescriptor::pushHeap(VkCommandBuffer cmd, uint32_t* indices, const Pus
       }
     }
 
-  auto smp = lay.numSamplers()>0 ? dev.descAlloc.currentMemorySmp() : DSharedPtr<VDescriptorHeap*>();
+  auto smp = lay.needSamplerHeap() ? dev.descAlloc.currentMemorySmp() : DSharedPtr<VDescriptorHeap*>();
   bindHeap(cmd, mem, smp);
   }
 
@@ -225,12 +225,10 @@ void VPushDescriptor::write(VDevice& dev, VkWriteDescriptorSet& wx, WriteInfo& i
       //TODO: head only ssbo
       info.range  = VK_WHOLE_SIZE; //(buf!=nullptr && slot.varByteSize==0) ? slot.byteSize : VK_WHOLE_SIZE;
 
-      if(!dev.props.hasRobustness2 && buf==nullptr) {
-        //NOTE1: use of null-handle is not allowed, unless VK_EXT_robustness2
-        //NOTE2: sizeof 1 is rouned up in shader; and sizeof 0 is illegal but harmless(hopefully)
+      if(!dev.props.hasNullDescriptor && buf==nullptr) {
         info.buffer = dev.dummySsbo().impl;
         info.offset = 0;
-        info.range  = 0;
+        info.range  = 1;
         }
 
       wx.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -342,11 +340,16 @@ void VPushDescriptor::write(VDevice& dev, void* resPtr, ShaderReflection::Class 
       auto* buf = reinterpret_cast<VBuffer*>(data);
 
       VkDeviceAddressRangeEXT info = {};
-      info.address = buf!=nullptr ? buf->toDeviceAddress(dev) + offset : 0;
-      info.size    = buf!=nullptr ? buf->size() - offset : 0;
-
-      //NOTE1: assume VK_EXT_robustness2, for sake of null descriptor
-      res.data.pAddressRange = buf!=nullptr ? &info : nullptr;
+      if(buf!=nullptr) {
+        info.address = buf->toDeviceAddress(dev) + offset;
+        info.size    = buf->size() - offset;
+        res.data.pAddressRange = &info;
+        }
+      else if(!dev.props.hasNullDescriptor) {
+        info.address = dev.dummySsbo().toDeviceAddress(dev);
+        info.size    = 1;
+        res.data.pAddressRange = &info;
+        }
 
       VkHostAddressRangeEXT dest = {resPtr, dev.props.resourceDescriptorSize};
       vkAssert(vkWriteResourceDescriptorsEXT(dev.device.impl, 1, &res, &dest));

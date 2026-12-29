@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.khronos.org/vulkan/profiles-0.8.2-357.json#",
+  "capabilities": {
+    "descriptorHeap": {
+      "extensions": {
+        "VK_EXT_descriptor_heap": 1
+      },
+      "features": {
+        "VkPhysicalDeviceBufferDeviceAddressFeatures": {
+          "bufferDeviceAddress": true
+        },
+        "VkPhysicalDeviceDescriptorHeapFeaturesEXT": {
+          "descriptorHeap": true,
+          "descriptorHeapCaptureReplay": false
+        }
+      },
+      "properties": {
+        "VkPhysicalDeviceMaintenance3Properties": {
+          "maxMemoryAllocationSize": 1073741824,
+          "maxPerSetDescriptors": 1024
+        },
+        "VkPhysicalDeviceDescriptorIndexingProperties": {
+          "robustBufferAccessUpdateAfterBind": true
+        },
+        "VkPhysicalDeviceDescriptorHeapPropertiesEXT": {
+          "samplerHeapAlignment": 32,
+          "resourceHeapAlignment": 64,
+          "maxSamplerHeapSize": 65536,
+          "maxResourceHeapSize": 67108864,
+          "minSamplerHeapReservedRange": 1000,
+          "minSamplerHeapReservedRangeWithEmbedded": 32768,
+          "minResourceHeapReservedRange": 65568,
+          "samplerDescriptorSize": 16,
+          "imageDescriptorSize": 64,
+          "bufferDescriptorSize": 16,
+          "samplerDescriptorAlignment": 8,
+          "imageDescriptorAlignment": 32,
+          "bufferDescriptorAlignment": 4,
+          "maxPushDataSize": 384,
+          "maxDescriptorHeapEmbeddedSamplers": 2032,
+          "samplerYcbcrConversionCount": 2
+        }
+      }
+    }
+  },
+  "profiles": {
+    "VP_TEMPEST_descriptor_heap": {
+      "version": 1,
+      "api-version": "1.4.0",
+      "label": "Tempest descriptor heap",
+      "description": "Both reserved ranges end partway through a descriptor. Images determine the 64-byte resource stride. The sampler and resource heaps require 32-byte and 64-byte alignment respectively. The mock ICD assigns 64-byte-aligned addresses at buffer creation, satisfying both.",
+      "capabilities": ["descriptorHeap"]
+    }
+  }
+}

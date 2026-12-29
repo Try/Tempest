@@ -121,7 +121,7 @@ class DescriptorAllocator {
       if(rgn.size()==0)
         rgn.reserve(512);
 
-      auto allocBeg = std::max(prevSize, provider.reserveSize);
+      auto allocBeg = std::max(prevSize, reserve);
       Range& rg = rgn.emplace_back();
       rg.begin = allocBeg + allocSize;
       rg.end   = provider.size();

@@ -76,6 +76,9 @@ class ShaderReflection final {
       size_t   size() const;
       uint32_t numResources() const;
       uint32_t numSamplers() const;
+
+      bool     needResourceHeap() const;
+      bool     needSamplerHeap() const;
       };
 
     struct SyncDesc {

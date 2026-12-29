@@ -1,0 +1,1 @@
+The icd directory is copied from [Khronos Vulkan-Tools, vulkan-sdk-1.4.357.0](https://github.com/KhronosGroup/Vulkan-Tools/tree/286299bb6b732e4b22771cfb9d7d421542d40501/icd), matching the Vulkan SDK used in CI. The local CMake file uses the same Vulkan SDK include path as Tempest.

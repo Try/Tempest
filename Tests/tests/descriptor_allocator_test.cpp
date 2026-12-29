@@ -43,6 +43,19 @@ TEST(main, DescriptorAllocator) {
   memory.free(a1, 27);
   }
 
+TEST(main, DescriptorAllocatorUnalignedReserve) {
+  TestDevice device;
+  device.elementSize = 64;
+  device.reserveSize = 96;
+  DescriptorAllocator<TestDevice> memory(device);
+
+  auto first = memory.alloc(1);
+  EXPECT_EQ(first.ptr, 2u);
+  EXPECT_EQ(memory.alloc(1).ptr, 3u);
+  memory.free(first, 1);
+  EXPECT_EQ(memory.alloc(1).ptr, 2u);
+  }
+
 TEST(main, DescriptorAllocator2) {
   TestDevice device;
   DescriptorAllocator<TestDevice> memory(device);

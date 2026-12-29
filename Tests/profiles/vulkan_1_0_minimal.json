@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.khronos.org/vulkan/profiles-0.8.2-357.json#",
+  "capabilities": {
+    "vulkan_1_0_minimal": {
+      "extensions": {
+        "VK_KHR_swapchain": 1
+      },
+      "features": {
+        "VkPhysicalDeviceFeatures": {
+          "robustBufferAccess": false
+        }
+      }
+    }
+  },
+  "profiles": {
+    "VP_TEMPEST_vulkan_1_0_minimal": {
+      "version": 1,
+      "api-version": "1.0.0",
+      "label": "Tempest minimal Vulkan 1.0",
+      "description": "Vulkan 1.0 stress profile with robustBufferAccess deliberately disabled and only VK_KHR_swapchain enabled.",
+      "capabilities": [
+        "vulkan_1_0_minimal"
+      ]
+    }
+  }
+}
