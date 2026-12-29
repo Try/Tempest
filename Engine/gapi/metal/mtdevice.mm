@@ -11,23 +11,24 @@ using namespace Tempest;
 using namespace Tempest::Detail;
 
 static NsPtr<MTL::Device> mkDevice(std::string_view name) {
-  if(name.empty())
-    return NsPtr<MTL::Device>(MTL::CreateSystemDefaultDevice());
 #if defined(__OSX__)
-  auto dev = NsPtr<NS::Array>(MTL::CopyAllDevices());
-  for(size_t i=0; i<dev->count(); ++i) {
-    NS::Object*  at = dev->object(i);
-    MTL::Device* d  = reinterpret_cast<MTL::Device*>(at);
-    if(name==d->name()->utf8String()) {
-      d->retain();
-      return NsPtr<MTL::Device>(d);
+  if(!name.empty()) {
+    auto dev = NsPtr<NS::Array>(MTL::CopyAllDevices());
+    for(size_t i=0; i<dev->count(); ++i) {
+      auto d = reinterpret_cast<MTL::Device*>(dev->object(i));
+      if(name==d->name()->utf8String())
+        return NsPtr<MTL::Device>::retain(d);
       }
+    throw std::system_error(Tempest::GraphicsErrc::NoDevice);
     }
 #else
-  return NsPtr<MTL::Device>(MTL::CreateSystemDefaultDevice());
+  (void)name;
 #endif
-  
-  return NsPtr<MTL::Device>(nullptr);
+
+  auto dev = NsPtr<MTL::Device>(MTL::CreateSystemDefaultDevice());
+  if(dev==nullptr)
+    throw std::system_error(Tempest::GraphicsErrc::NoDevice);
+  return dev;
   }
 
 static MTL::LanguageVersion languageVersion() {
@@ -38,10 +39,7 @@ static MTL::LanguageVersion languageVersion() {
 
 MtDevice::MtDevice(std::string_view name, bool validation)
   : impl(mkDevice(name)), samplers(*impl), validation(validation) {
-  if(impl.get()==nullptr)
-    throw std::system_error(Tempest::GraphicsErrc::NoDevice);
-
-  if(std::strcmp(impl->name()->utf8String(), "Apple Paravirtual device")==0)
+  if(isParavirtual(*impl))
     throw std::system_error(Tempest::GraphicsErrc::NoDevice, "Apple Paravirtual device is not supported");
 
   queue = NsPtr<MTL::CommandQueue>(impl->newCommandQueue());
@@ -210,6 +208,10 @@ void MtDevice::waitForCompletion(MTL::CommandBuffer& cmd) {
   if(code == MTL::CommandBufferErrorTimeout)
     throw DeviceHangException();
   throw DeviceLostException(err->localizedDescription()->utf8String());
+  }
+
+bool MtDevice::isParavirtual(const MTL::Device& dev) {
+  return std::strcmp(dev.name()->utf8String(), "Apple Paravirtual device")==0;
   }
 
 void MtDevice::deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev) {

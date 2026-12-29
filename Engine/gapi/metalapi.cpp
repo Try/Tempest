@@ -40,23 +40,20 @@ MetalApi::~MetalApi() {
 
 std::vector<AbstractGraphicsApi::Props> MetalApi::devices() const {
 #if defined(__OSX__)
-  auto dev = MTL::CopyAllDevices();
-  try {
-    std::vector<AbstractGraphicsApi::Props> p(dev->count());
-    for(size_t i=0; i<p.size(); ++i) {
-      MtDevice::deductProps(p[i],*reinterpret_cast<MTL::Device*>(dev->object(i)));
-      }
-    dev->release();
-    return p;
+  auto dev = NsPtr<NS::Array>(MTL::CopyAllDevices());
+  std::vector<AbstractGraphicsApi::Props> p;
+  for(size_t i=0; i<dev->count(); ++i) {
+    auto d = reinterpret_cast<MTL::Device*>(dev->object(i));
+    if(MtDevice::isParavirtual(*d))
+      continue;
+    MtDevice::deductProps(p.emplace_back(),*d);
     }
-  catch(...) {
-    dev->release();
-    throw;
-    }
+  return p;
 #else
+  auto dev = NsPtr<MTL::Device>(MTL::CreateSystemDefaultDevice());
+  if(dev==nullptr || MtDevice::isParavirtual(*dev))
+    return {};
   std::vector<AbstractGraphicsApi::Props> p(1);
-  auto     dev    = NsPtr<MTL::Device>(MTL::CreateSystemDefaultDevice());
-  uint32_t mslVer = 0;
   MtDevice::deductProps(p[0],*dev);
   return p;
 #endif

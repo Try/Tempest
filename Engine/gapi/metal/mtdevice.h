@@ -303,6 +303,7 @@ class MtDevice : public AbstractGraphicsApi::Device {
     MtSamplerCache             samplers;
     bool                       validation = false;
 
+    static bool isParavirtual(const MTL::Device& dev);
     static void deductProps(AbstractGraphicsApi::Props& prop, MTL::Device& dev);
   };
 
