@@ -362,6 +362,11 @@ void VPipeline::initPushMappings(VDevice& device, VkShaderDescriptorSetAndBindin
     m.resourceMask  = nativeFormat(lay.bindings[i]);
     m.source        = VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_PUSH_INDEX_EXT;
 
+    if(lay.bindings[i]==ShaderReflection::SsboR) {
+      // glslang v15.1 bug
+      m.resourceMask |= VK_SPIRV_RESOURCE_TYPE_READ_WRITE_STORAGE_BUFFER_BIT_EXT;
+      }
+
     m.sourceData.pushIndex.heapIndexStride        = device.props.resourceDescriptorSize;
     m.sourceData.pushIndex.heapArrayStride        = device.props.resourceDescriptorSize;
     m.sourceData.pushIndex.samplerHeapIndexStride = device.props.samplerDescriptorSize;
