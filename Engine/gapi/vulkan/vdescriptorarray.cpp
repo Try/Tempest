@@ -110,10 +110,10 @@ void VDescriptorArray::populate(VDevice &dev, AbstractGraphicsApi::Buffer **b, s
     bufInfo[i].buffer = buf!=nullptr ? buf->impl : VK_NULL_HANDLE;
     bufInfo[i].offset = 0;
     bufInfo[i].range  = VK_WHOLE_SIZE;
-    if(!dev.props.hasRobustness2 && buf==nullptr) {
+    if(!dev.props.hasNullDescriptor && buf==nullptr) {
       bufInfo[i].buffer = dev.dummySsbo().impl;
       bufInfo[i].offset = 0;
-      bufInfo[i].range  = 0;
+      bufInfo[i].range  = 1;
       }
     // assert(buf->nonUniqId==0);
     if(buf!=nullptr)

@@ -309,6 +309,7 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
     asFeatures.accelerationStructureHostCommands  = VK_FALSE;
     asFeatures.descriptorBindingAccelerationStructureUpdateAfterBind = VK_FALSE;
 
+    props.hasNullDescriptor = (robustness2Features.nullDescriptor==VK_TRUE);
     robustness2Features.robustBufferAccess2 = VK_FALSE;
     robustness2Features.robustImageAccess2 = VK_FALSE;
 
@@ -908,11 +909,11 @@ VDevice::MemIndex VDevice::memoryTypeIndex(uint32_t typeBits, VkMemoryPropertyFl
   }
 
 VBuffer& VDevice::dummySsbo() {
-  // NOTE: null desriptor is part of VK_EXT_robustness2
+  // Shared fallback for empty storage and uniform buffer bindings.
   std::lock_guard<std::mutex> guard(syncSsbo);
   if(dummySsboVal.impl==VK_NULL_HANDLE) {
-    // in principle 1 byte is also fine
-    dummySsboVal = allocator.alloc(nullptr, sizeof(uint32_t), MemUsage::StorageBuffer, BufferHeap::Device);
+    // The descriptor exposes only one byte, less than a full uint.
+    dummySsboVal = allocator.alloc(nullptr, sizeof(uint32_t), MemUsage::StorageBuffer | MemUsage::UniformBuffer, BufferHeap::Device);
     }
   return dummySsboVal;
   }
