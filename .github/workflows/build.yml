@@ -140,3 +140,4 @@ jobs:
           }
 
           Invoke-VulkanTests descriptor_heap    'VulkanApi.*'
+          Invoke-VulkanTests vulkan_1_0_minimal 'VulkanApi.*'
