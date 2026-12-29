@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <Tempest/Log>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -7,6 +8,36 @@
 
 #include "utils/renderdoc.h"
 #include "utils/testoptions.h"
+
+class VulkanValidation final : public testing::EmptyTestEventListener {
+  public:
+    void OnTestStart(const testing::TestInfo& test) override {
+      if(std::string_view(test.test_case_name())!="VulkanApi")
+        return;
+
+      Tempest::Log::setOutputCallback([this](Tempest::Log::Mode, const char* text) {
+        const std::string_view msg = text;
+        if(msg.starts_with("VulkanApi: ") || msg.starts_with("Skipping graphics testcase: "))
+          if(failure[0]=='\0')
+            std::snprintf(failure,sizeof(failure),"%s",text);
+        });
+      }
+
+    void OnTestEnd(const testing::TestInfo& test) override {
+      if(std::string_view(test.test_case_name())!="VulkanApi")
+        return;
+
+      // Report outside the driver callback, after device teardown.
+      Tempest::Log::setOutputCallback(nullptr);
+      if(failure[0]!='\0') {
+        ADD_FAILURE() << failure;
+        failure[0] = '\0';
+        }
+      }
+
+  private:
+    char failure[256] = {};
+  };
 
 static bool setEnv(const char* name, const std::filesystem::path& value) {
 #ifdef _WIN32
@@ -55,6 +86,14 @@ int main(int argc, char *argv[]) {
 #else
     constexpr char separator = ':';
 #endif
+    if(profile=="legacy" || profile=="no_null_descriptor") {
+      // Use only the device extensions and features specified by these profiles.
+      if(!setEnv("VK_KHRONOS_PROFILES_SIMULATE_CAPABILITIES",
+                 "SIMULATE_API_VERSION_BIT,SIMULATE_FEATURES_BIT,SIMULATE_PROPERTIES_BIT,SIMULATE_EXTENSIONS_BIT") ||
+         !setEnv("VK_KHRONOS_PROFILES_DEFAULT_FEATURE_VALUES","DEFAULT_FEATURE_VALUES_FALSE"))
+        return EXIT_FAILURE;
+      }
+
     // Validation must query the limits reported by the profile.
     std::string layers = "VK_LAYER_KHRONOS_validation";
     layers += separator;
@@ -71,6 +110,9 @@ int main(int argc, char *argv[]) {
       return EXIT_FAILURE;
       }
     }
+
+  if(TestOptions::nullGpu)
+    testing::UnitTest::GetInstance()->listeners().Append(new VulkanValidation());
 
   RenderDoc::start();
   auto ret = RUN_ALL_TESTS();
