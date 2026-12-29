@@ -35,7 +35,15 @@ runs:
       shell: pwsh
       run: |
         $env:VULKAN_SDK      = "${{ github.workspace }}/VulkanSDK/${{ inputs.vk-sdk }}/x86_64"
-        $env:VK_LAYER_PATH   = "$env:VULKAN_SDK/etc/vulkan/explicit_layers.d"
+        if ($IsWindows) {
+          $env:VK_LAYER_PATH = "$env:VULKAN_SDK/Bin"
+          # Elevated runners can ignore VK_LAYER_PATH. Cached SDK files lack registry entries.
+          $manifest = (Get-Item -LiteralPath "$env:VK_LAYER_PATH/VkLayer_khronos_validation.json" -ErrorAction Stop).FullName
+          Get-Item -LiteralPath "$env:VK_LAYER_PATH/VkLayer_khronos_validation.dll" -ErrorAction Stop | Out-Null
+          [Microsoft.Win32.Registry]::SetValue("HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\ExplicitLayers", $manifest, 0)
+        } else {
+          $env:VK_LAYER_PATH = "$env:VULKAN_SDK/etc/vulkan/explicit_layers.d"
+        }
         $env:LD_LIBRARY_PATH = "$env:VULKAN_SDK/lib"
         $env:LIBRARY_PATH    = "$env:VULKAN_SDK/lib/VulkanLoader/lib"
 

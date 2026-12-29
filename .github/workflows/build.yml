@@ -127,9 +127,6 @@ jobs:
         shell: pwsh
         working-directory: build/testsuite
         run: |
-          $env:VK_LAYER_PATH = "$env:VULKAN_SDK/Bin"
-          # Elevated runners can ignore VK_LAYER_PATH and VK_DRIVER_FILES.
-          # The SDK cache restores files but not the Windows registry entries.
           function Register-VulkanManifest($key, $path) {
             $manifest = (Get-Item -LiteralPath $path -ErrorAction Stop).FullName
             $dll = [IO.Path]::ChangeExtension($manifest, '.dll')
@@ -138,7 +135,6 @@ jobs:
             [Microsoft.Win32.Registry]::SetValue("HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\$key", $manifest, 0)
           }
 
-          Register-VulkanManifest ExplicitLayers "$env:VK_LAYER_PATH/VkLayer_khronos_validation.json"
           Register-VulkanManifest ExplicitLayers "$env:VK_LAYER_PATH/VkLayer_khronos_profiles.json"
           Register-VulkanManifest Drivers './VkICD_mock_icd.json'
           $env:VK_LOADER_DRIVERS_SELECT = 'VkICD_mock_icd.json'
