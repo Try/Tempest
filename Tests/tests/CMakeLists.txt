@@ -151,6 +151,11 @@ target_sources(${PROJECT_NAME} PRIVATE
 set(BUILD_SHARED_LIBS ${BUILD_SHARED_MOLTEN_TEMPEST})
 add_subdirectory("${CMAKE_SOURCE_DIR}/../../Engine" build)
 
+if(TEMPEST_BUILD_VULKAN AND NOT ANDROID AND NOT MINGW)
+  add_subdirectory("../Vulkan-Tools/icd" mock_icd)
+  add_dependencies(${PROJECT_NAME} VkICD_mock_icd)
+endif()
+
 if(UNIX)
   target_link_libraries(${PROJECT_NAME} -lpthread)
 endif()
