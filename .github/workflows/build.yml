@@ -121,3 +121,17 @@ jobs:
           elseif ("${{ runner.os }}" -eq "macOS") {
             lldb -o run -o bt -o quit -- ./TempestTests
             }
+
+      - name: Run Vulkan tests with mock GPU
+        if: matrix.use_mingw
+        shell: pwsh
+        working-directory: build/testsuite
+        run: |
+          $env:VK_LAYER_PATH = "$env:VULKAN_SDK/Bin"
+          ./TempestTests.exe '--gtest_filter=VulkanApi.*' --null-gpu --profile=descriptor_heap 2>&1 | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # The Profiles layer writes directly to the console.
+          if ($output -match 'PROFILES ERROR:') {
+            throw 'Vulkan profile setup failed.'
+          }
