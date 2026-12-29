@@ -66,8 +66,10 @@ int main(int argc, char *argv[]) {
     if(!setEnv("VK_INSTANCE_LAYERS",layers) ||
        !setEnv("VK_KHRONOS_PROFILES_PROFILE_DIRS",profiles) ||
        !setEnv("VK_KHRONOS_PROFILES_PROFILE_NAME","VP_TEMPEST_"+profile) ||
-       !setEnv("VK_KHRONOS_PROFILES_EMULATE_PORTABILITY","false"))
+       !setEnv("VK_KHRONOS_PROFILES_EMULATE_PORTABILITY","false") ||
+       !setEnv("VK_KHRONOS_PROFILES_DEBUG_REPORTS","DEBUG_REPORT_ERROR_BIT")) {
       return EXIT_FAILURE;
+      }
     }
 
   RenderDoc::start();
