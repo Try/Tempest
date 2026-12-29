@@ -113,7 +113,7 @@ void VPushDescriptor::pushHeap(VkCommandBuffer cmd, uint32_t* indices, const Pus
 
   const auto numRes = lay.numResources();
   auto       ptr    = allocHeap(cmd, numRes, RES_ALLOC_SZ);
-  auto       mem    = numRes>0 ? dev.descAlloc.currentMemory() : DSharedPtr<VDescriptorHeap*>();
+  auto       mem    = lay.needResourceHeap() ? dev.descAlloc.currentMemory() : DSharedPtr<VDescriptorHeap*>();
 
   auto res = mem ? mem.handler->hptr : nullptr;
   res += ptr*resSize;
@@ -154,7 +154,7 @@ void VPushDescriptor::pushHeap(VkCommandBuffer cmd, uint32_t* indices, const Pus
       }
     }
 
-  auto smp = lay.numSamplers()>0 ? dev.descAlloc.currentMemorySmp() : DSharedPtr<VDescriptorHeap*>();
+  auto smp = lay.needSamplerHeap() ? dev.descAlloc.currentMemorySmp() : DSharedPtr<VDescriptorHeap*>();
   bindHeap(cmd, mem, smp);
   }
 

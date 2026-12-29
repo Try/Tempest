@@ -96,6 +96,14 @@ uint32_t ShaderReflection::LayoutDesc::numSamplers() const {
   return uint32_t(std::popcount(samplers & (~array)));
   }
 
+bool ShaderReflection::LayoutDesc::needResourceHeap() const {
+  return resources != 0;
+  }
+
+bool ShaderReflection::LayoutDesc::needSamplerHeap() const {
+  return samplers != 0;
+  }
+
 
 void ShaderReflection::getVertexDecl(std::vector<Decl::ComponentType>& data, spirv_cross::Compiler& comp) {
   if(comp.get_execution_model()!=spv::ExecutionModelVertex)
