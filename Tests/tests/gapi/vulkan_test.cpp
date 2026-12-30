@@ -132,6 +132,12 @@ TEST(VulkanApi,Uniforms) {
 #endif
   }
 
+TEST(VulkanApi,PipelineSwitch) {
+#if !defined(__OSX__)
+  GapiTestCommon::PipelineSwitch<VulkanApi>("VulkanApi_PipelineSwitch.png");
+#endif
+  }
+
 TEST(VulkanApi,SSBOReadOnly) {
 #if !defined(__OSX__)
   GapiTestCommon::SSBOReadOnly<VulkanApi>(true);

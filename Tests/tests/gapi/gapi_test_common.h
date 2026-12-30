@@ -829,6 +829,72 @@ void Uniforms(const char* outImage, bool useUbo) {
   }
 
 template<class GraphicsApi>
+void PipelineSwitch(const char* outImage) {
+  using namespace Tempest;
+
+  struct Ubo {
+    Vec4 color[3];
+    } red, green;
+  for(size_t i=0; i<3; ++i) {
+    red  .color[i] = Vec4(1,0,0,1);
+    green.color[i] = Vec4(0,1,0,1);
+    }
+
+  try {
+    GraphicsApi api{ApiFlags::Validation};
+    Device      device(api);
+
+    auto vbo   = device.vbo(vboData,3);
+    auto ibo   = device.ibo(iboData,3);
+
+    auto uboR  = device.ubo(red);
+    auto uboG  = device.ubo(green);
+
+    // psoR reads only binding 0, psoG reads only binding 2
+    auto vertR = device.shader("shader/simple_test.vert.sprv");
+    auto fragR = device.shader("shader/push_test.frag.sprv");
+    auto psoR  = device.pipeline(Topology::Triangles,RenderState(),vertR,fragR);
+
+    auto vertG = device.shader("shader/ubo_input.vert.sprv");
+    auto fragG = device.shader("shader/simple_test.frag.sprv");
+    auto psoG  = device.pipeline(Topology::Triangles,RenderState(),vertG,fragG);
+
+    auto tex   = device.attachment(TextureFormat::RGBA8,128,128);
+    auto cmd   = device.commandBuffer();
+    {
+      auto enc = cmd.startEncoding(device);
+      enc.setFramebuffer({{tex,Vec4(0,0,1,1),Tempest::Preserve}});
+      enc.setBinding(0, uboR);
+      enc.setBinding(2, uboG);
+      enc.setPipeline(psoR);
+      enc.draw(vbo,ibo);
+      enc.setPipeline(psoG);
+      enc.draw(vbo,ibo);
+    }
+
+    auto sync = device.submit(cmd);
+    sync.wait();
+
+    auto pm = device.readPixels(tex);
+
+    if(TestOptions::nullGpu)
+      return;
+
+    pm.save(outImage);
+
+    ImageValidator val(pm);
+    auto pix = val.at(96,32);
+    EXPECT_NEAR(pix.x[0],0.f,0.01f);
+    EXPECT_NEAR(pix.x[1],1.f,0.01f);
+    }
+  catch(std::system_error& e) {
+    if(e.code()==Tempest::GraphicsErrc::NoDevice)
+      Log::d("Skipping graphics testcase: ", e.what()); else
+      throw;
+    }
+  }
+
+template<class GraphicsApi>
 void SSBOReadOnly(bool useUbo) {
   using namespace Tempest;
   try {
