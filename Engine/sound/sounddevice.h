@@ -25,6 +25,7 @@ class SoundDevice final {
       };
 
     static std::vector<Props> devices();
+    static void               setPaused(bool paused);
 
     SoundDevice& operator = ( const SoundDevice& s) = delete;
 

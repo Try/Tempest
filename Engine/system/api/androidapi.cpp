@@ -6,6 +6,7 @@
 
 #include <Tempest/Event>
 #include <Tempest/Log>
+#include <Tempest/SoundDevice>
 #include <Tempest/Window>
 
 #include <android/native_activity.h>
@@ -18,6 +19,7 @@
 #include <cstdlib>
 #include <dlfcn.h>
 #include <exception>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -52,6 +54,8 @@ struct TouchPoint {
   Point   movePos, moveLast;
   };
 static std::vector<TouchPoint> touches;
+// Pressed (true) and released (false) events of the Back button; queued for the same reason
+static std::vector<bool>       backKeys;
 
 static void pressTouch(int32_t id, Point pos) {
   size_t slot = 0;
@@ -106,6 +110,9 @@ void AndroidApi::updateFocus() {
   if(active==next)
     return;
   active = next;
+#if defined(TEMPEST_BUILD_AUDIO)
+  SoundDevice::setPaused(!active);
+#endif
   if(mainWindow!=nullptr) {
     FocusEvent event(active,Event::FocusReason::UnknownReason);
     AndroidApi::dispatchFocus(*mainWindow,event);
@@ -175,6 +182,12 @@ void AndroidApi::onAppCmd(void*, int32_t cmd) {
 
 int32_t AndroidApi::onInputEvent(const void* input) {
   const auto event = static_cast<const AInputEvent*>(input);
+  if(AInputEvent_getType(event)==AINPUT_EVENT_TYPE_KEY && AKeyEvent_getKeyCode(event)==AKEYCODE_BACK) {
+    // Unhandled, it would finish the activity
+    if(AKeyEvent_getRepeatCount(event)==0)
+      backKeys.push_back(AKeyEvent_getAction(event)==AKEY_EVENT_ACTION_DOWN);
+    return 1;
+    }
   if(AInputEvent_getType(event)!=AINPUT_EVENT_TYPE_MOTION ||
      (AInputEvent_getSource(event) & AINPUT_SOURCE_TOUCHSCREEN)!=AINPUT_SOURCE_TOUCHSCREEN)
     return 0;
@@ -207,6 +220,18 @@ int32_t AndroidApi::onInputEvent(const void* input) {
       return 0;
     }
   return 1;
+  }
+
+bool AndroidApi::processKeyEvents() {
+  if(mainWindow==nullptr || isExit.load() || backKeys.empty())
+    return false;
+  const bool down = backKeys.front();
+  backKeys.erase(backKeys.begin());
+  KeyEvent e(Event::K_ESCAPE,Event::M_NoModifier,down ? Event::KeyDown : Event::KeyUp);
+  if(down)
+    SystemApi::dispatchKeyDown(*mainWindow,e,AKEYCODE_BACK); else
+    SystemApi::dispatchKeyUp  (*mainWindow,e,AKEYCODE_BACK);
+  return true;
   }
 
 bool AndroidApi::processTouchEvents(AppCallBack& cb) {
@@ -276,6 +301,7 @@ SystemApi::Window* AndroidApi::implCreateWindow(Tempest::Window* owner, ShowMode
 void AndroidApi::implDestroyWindow(SystemApi::Window*) {
   mainWindow = nullptr;
   touches.clear();
+  backKeys.clear();
   }
 
 void AndroidApi::implExit() {
@@ -334,7 +360,7 @@ void AndroidApi::implProcessEvents(AppCallBack& cb) {
   if(isExit.load())
     return;
 
-  if(processTouchEvents(cb))
+  if(processKeyEvents() || processTouchEvents(cb))
     return;
 
   int                  pending = 0;
@@ -360,6 +386,37 @@ void AndroidApi::implSetWindowTitle(SystemApi::Window*, const char*) {
   // TODO: update the activity title through JNI.
   }
 
+// Command line arguments, from a string array in the launch intent: am start --esa args -a,-b
+static std::vector<std::string> intentArguments() {
+  std::vector<std::string> ret;
+  JavaVM* vm  = app->activity->vm;
+  JNIEnv* env = nullptr;
+  if(vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)
+    return ret;
+
+  const jobject   activity  = app->activity->clazz;
+  const jmethodID getIntent = env->GetMethodID(env->GetObjectClass(activity),"getIntent","()Landroid/content/Intent;");
+  const jobject   intent    = env->CallObjectMethod(activity,getIntent);
+  if(intent!=nullptr) {
+    const jmethodID getExtra = env->GetMethodID(env->GetObjectClass(intent),"getStringArrayExtra","(Ljava/lang/String;)[Ljava/lang/String;");
+    const auto      args     = static_cast<jobjectArray>(env->CallObjectMethod(intent,getExtra,env->NewStringUTF("args")));
+    const jsize     count    = args!=nullptr ? env->GetArrayLength(args) : 0;
+    for(jsize i=0; i<count; ++i) {
+      const auto  str  = static_cast<jstring>(env->GetObjectArrayElement(args,i));
+      const char* utf8 = str!=nullptr ? env->GetStringUTFChars(str,nullptr) : nullptr;
+      if(utf8==nullptr)
+        continue;
+      ret.emplace_back(utf8);
+      env->ReleaseStringUTFChars(str,utf8);
+      }
+    }
+  if(env->ExceptionCheck())
+    env->ExceptionClear();
+  // Detaching also frees the local references
+  vm->DetachCurrentThread();
+  return ret;
+  }
+
 static int runMain() {
   Dl_info module = {};
   if(dladdr(reinterpret_cast<void*>(&android_main),&module)==0) {
@@ -382,9 +439,13 @@ static int runMain() {
     }
   // NativeActivity owns the library for the duration of android_main.
   dlclose(self);
-  char  arg0[] = "app";
-  char* argv[] = {arg0,nullptr};
-  return entry(1,argv);
+  std::vector<std::string> args = intentArguments();
+  args.insert(args.begin(),"app");
+  std::vector<char*> argv;
+  for(auto& i:args)
+    argv.push_back(i.data());
+  argv.push_back(nullptr);
+  return entry(int(args.size()),argv.data());
   }
 
 extern "C" void android_main(android_app* state) {

@@ -199,6 +199,8 @@ void VDevice::createLogicalDevice(VkPhysicalDevice pdev) {
   deviceFeatures.tessellationShader   = supportedFeatures.tessellationShader;
   deviceFeatures.geometryShader       = supportedFeatures.geometryShader;
   deviceFeatures.fillModeNonSolid     = supportedFeatures.fillModeNonSolid;
+  deviceFeatures.shaderClipDistance   = supportedFeatures.shaderClipDistance;
+  deviceFeatures.shaderCullDistance   = supportedFeatures.shaderCullDistance;
 
   deviceFeatures.vertexPipelineStoresAndAtomics = supportedFeatures.vertexPipelineStoresAndAtomics;
   deviceFeatures.fragmentStoresAndAtomics       = supportedFeatures.fragmentStoresAndAtomics;
@@ -701,7 +703,10 @@ void VDevice::deviceProps(VkInstance instance, const bool hasDeviceFeatures2, Vk
   props.render.maxColorAttachments  = devP.limits.maxColorAttachments;
   props.render.maxViewportSize.w    = devP.limits.maxViewportDimensions[0];
   props.render.maxViewportSize.h    = devP.limits.maxViewportDimensions[1];
-  props.render.maxClipCullDistances = min(devP.limits.maxCombinedClipAndCullDistances, devP.limits.maxClipDistances, devP.limits.maxCullDistances);
+  if(supportedFeatures.shaderClipDistance && supportedFeatures.shaderCullDistance) {
+    // The limits may be non-zero without the features. Some Mali drivers crash on shaders that use them anyway
+    props.render.maxClipCullDistances = min(devP.limits.maxCombinedClipAndCullDistances, devP.limits.maxClipDistances, devP.limits.maxCullDistances);
+    }
 
   props.compute.maxGroups.x = devP.limits.maxComputeWorkGroupCount[0];
   props.compute.maxGroups.y = devP.limits.maxComputeWorkGroupCount[1];
