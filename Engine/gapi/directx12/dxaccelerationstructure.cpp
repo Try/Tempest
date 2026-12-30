@@ -117,12 +117,13 @@ void DxTopAccelerationStructure::build(const RtInstance* inst, AccelerationStruc
 
     pBuf = Detail::DSharedPtr<AbstractGraphicsApi::Buffer*>(new Detail::DxBuffer(std::move(buf)));
     }
+  std::vector<D3D12_RAYTRACING_INSTANCE_DESC> instances(asSize);
 
   for(size_t i=0; i<asSize; ++i) {
     auto blas = reinterpret_cast<DxAccelerationStructure*>(as[i]);
 
     // NOTE: same as vulkan
-    D3D12_RAYTRACING_INSTANCE_DESC objInstance = {};
+    auto& objInstance = instances[i];
     for(int x=0; x<3; ++x)
       for(int y=0; y<4; ++y)
         objInstance.Transform[x][y] = inst[i].mat.at(y,x);
@@ -131,10 +132,10 @@ void DxTopAccelerationStructure::build(const RtInstance* inst, AccelerationStruc
     objInstance.InstanceContributionToHitGroupIndex = 0;
     objInstance.Flags                               = nativeFormat(inst[i].flags);
     objInstance.AccelerationStructure               = blas->impl.impl->GetGPUVirtualAddress();
-
-    pBuf.handler->update(&objInstance, i*sizeof(objInstance), sizeof(objInstance));
     }
 
+  if(asSize > 0)
+    pBuf.handler->update(instances.data(), 0, asSize * sizeof(D3D12_RAYTRACING_INSTANCE_DESC));
   D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS tlasInputs = {};
   tlasInputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
   tlasInputs.Flags       = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
