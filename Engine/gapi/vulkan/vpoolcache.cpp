@@ -280,7 +280,8 @@ VPoolCache::Inst VPoolCache::allocBindless(const PushBlock& pb, const LayoutDesc
     const int i = std::countr_zero(mask);
     mask ^= (1u << i);
     auto* a = reinterpret_cast<const VDescriptorArray*>(binding.data[i]);
-    lx.count[i] = uint32_t(a->size());
+    // same as in VDescriptorArray: every new count is a new layout, and recompiles the pipelines
+    lx.count[i] = dev.roundUpDescriptorCount(lx.bindings[i], a->size());
     }
 
   Inst ret;
