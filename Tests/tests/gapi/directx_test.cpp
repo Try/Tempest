@@ -216,6 +216,12 @@ TEST(DirectX12Api,SsboWrite) {
 #endif
   }
 
+TEST(DirectX12Api,PipelineSwitch) {
+#if defined(_MSC_VER)
+  GapiTestCommon::PipelineSwitch<DirectX12Api>("DirectX12Api_PipelineSwitch.png");
+#endif
+  }
+
 TEST(DirectX12Api,SSBOReadOnly) {
 #if defined(_MSC_VER)
   GapiTestCommon::SSBOReadOnly<DirectX12Api>(true);

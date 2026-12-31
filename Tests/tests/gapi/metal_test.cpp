@@ -127,6 +127,12 @@ TEST(MetalApi,Uniforms) {
 #endif
   }
 
+TEST(MetalApi,PipelineSwitch) {
+#if defined(__OSX__)
+  GapiTestCommon::PipelineSwitch<MetalApi>("MetalApi_PipelineSwitch.png");
+#endif
+  }
+
 TEST(MetalApi,SsboOverlap) {
 #if defined(__OSX__)
   GapiTestCommon::SsboOverlap<MetalApi>();
