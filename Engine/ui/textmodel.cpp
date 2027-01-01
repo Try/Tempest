@@ -4,6 +4,7 @@
 #include <Tempest/Painter>
 #include <Tempest/TextCodec>
 
+#include <cassert>
 #include <cstring>
 #include "utility/utf8_helper.h"
 
@@ -13,10 +14,18 @@ using namespace Tempest;
 TextModel::CommandInsert::CommandInsert(std::string_view txtIn, TextModel::Cursor where)
   : where(where) {
   size_t l = txtIn.size();
-  if(l<=2) {
+  if(l==0) {
+    assert(0);
+    txtShort[0] = '\0'; // should not happend
+    }
+  else if(l==1) {
+    txtShort[0] = txtIn[0];
+    }
+  else if(l<=2) {
     txtShort[0] = txtIn[0];
     txtShort[1] = txtIn[1];
-    } else {
+    }
+  else {
     txt = txtIn;
     }
   }
