@@ -91,6 +91,10 @@ class SystemApi {
 
     virtual void     implSetCursorPosition(SystemApi::Window *w, int x, int y) = 0;
     virtual void     implShowCursor(SystemApi::Window *w, CursorShape show) = 0;
+    virtual bool     implSupportsRelativeMouseMode();
+    virtual bool     implSetRelativeMouseMode(SystemApi::Window* w, bool enable);
+    virtual uint64_t implRelativeMouseCaptureGeneration(SystemApi::Window* w);
+    virtual PointF   implTakeRelativeMouseDelta(SystemApi::Window* w);
 
     virtual float    implUiScale(SystemApi::Window* w);
 
@@ -103,6 +107,10 @@ class SystemApi {
 
     static void      setCursorPosition(SystemApi::Window *w, int x, int y);
     static void      showCursor(SystemApi::Window *w, CursorShape c);
+    static bool      supportsRelativeMouseMode();
+    static bool      setRelativeMouseMode(SystemApi::Window* w, bool enable);
+    static uint64_t  relativeMouseCaptureGeneration(SystemApi::Window* w);
+    static PointF    takeRelativeMouseDelta(SystemApi::Window* w);
     static CursorShape cursorShape(Tempest::Window& cb);
 
     static void      dispatchOverlayRender(Tempest::Window &w, Tempest::PaintEvent& e);
@@ -111,6 +119,7 @@ class SystemApi {
     static void      dispatchMouseUp   (Tempest::Window& cb, MouseEvent& e);
     static void      dispatchMouseMove (Tempest::Window& cb, MouseEvent& e);
     static void      dispatchMouseWheel(Tempest::Window& cb, MouseEvent& e);
+    static void      dispatchMouseCancel(Tempest::Window& cb);
 
     static void      dispatchKeyDown   (Tempest::Window& cb, KeyEvent& e, uint32_t scancode);
     static void      dispatchKeyUp     (Tempest::Window& cb, KeyEvent& e, uint32_t scancode);

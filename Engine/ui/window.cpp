@@ -61,6 +61,22 @@ void Window::setCursorPosition(const Point& p) {
   SystemApi::setCursorPosition(hwnd(),p.x,p.y);
   }
 
+bool Window::supportsRelativeMouseMode() const {
+  return SystemApi::supportsRelativeMouseMode();
+  }
+
+bool Window::setRelativeMouseMode(bool enable) {
+  return SystemApi::setRelativeMouseMode(hwnd(),enable);
+  }
+
+uint64_t Window::relativeMouseCaptureGeneration() const {
+  return SystemApi::relativeMouseCaptureGeneration(hwnd());
+  }
+
+PointF Window::takeRelativeMouseDelta() {
+  return SystemApi::takeRelativeMouseDelta(hwnd());
+  }
+
 void Window::implShowCursor(CursorShape s) {
   resolvedCursor = s;
   SystemApi::showCursor(hwnd(),s);

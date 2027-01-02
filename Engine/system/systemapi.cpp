@@ -38,6 +38,22 @@ void SystemApi::implSetWindowTitle(Window *w, const char *utf8) {
 void SystemApi::implSetAllowedOrientations(Window*, Orientation) {
   }
 
+bool SystemApi::implSupportsRelativeMouseMode() {
+  return false;
+  }
+
+bool SystemApi::implSetRelativeMouseMode(Window*, bool) {
+  return false;
+  }
+
+uint64_t SystemApi::implRelativeMouseCaptureGeneration(Window*) {
+  return 0;
+  }
+
+PointF SystemApi::implTakeRelativeMouseDelta(Window*) {
+  return {};
+  }
+
 void SystemApi::setupKeyTranslate(const TranslateKeyPair k[], uint16_t funcCount ) {
   m.keys.clear();
   m.a. clear();
@@ -150,6 +166,10 @@ void SystemApi::dispatchMouseWheel(Tempest::Window &cb, MouseEvent &e) {
   dispatcher.dispatchMouseWheel(cb,e);
   }
 
+void SystemApi::dispatchMouseCancel(Tempest::Window& cb) {
+  dispatcher.dispatchMouseCancel(cb);
+  }
+
 void SystemApi::dispatchKeyDown(Tempest::Window &cb, KeyEvent &e, uint32_t scancode) {
   dispatcher.dispatchKeyDown(cb,e,scancode);
   }
@@ -229,6 +249,22 @@ void SystemApi::setCursorPosition(SystemApi::Window *w, int x, int y) {
 
 void SystemApi::showCursor(SystemApi::Window *w, CursorShape show) {
   return inst().implShowCursor(w,show);
+  }
+
+bool SystemApi::supportsRelativeMouseMode() {
+  return inst().implSupportsRelativeMouseMode();
+  }
+
+bool SystemApi::setRelativeMouseMode(Window* w, bool enable) {
+  return inst().implSetRelativeMouseMode(w,enable);
+  }
+
+uint64_t SystemApi::relativeMouseCaptureGeneration(Window* w) {
+  return inst().implRelativeMouseCaptureGeneration(w);
+  }
+
+PointF SystemApi::takeRelativeMouseDelta(Window* w) {
+  return inst().implTakeRelativeMouseDelta(w);
   }
 
 CursorShape SystemApi::cursorShape(Tempest::Window& cb) {

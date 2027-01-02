@@ -366,6 +366,13 @@ elseif(ANDROID)
   target_link_options(${PROJECT_NAME} INTERFACE "-Wl,-u,main" "-Wl,--export-dynamic-symbol=main")
 elseif(UNIX)
   target_link_libraries(${PROJECT_NAME} PRIVATE X11 Xcursor)
+  find_package(X11 QUIET)
+  find_path(TEMPEST_XINPUT2_INCLUDE_DIR X11/extensions/XInput2.h HINTS ${X11_Xi_INCLUDE_PATH})
+  if(TARGET X11::Xi AND TEMPEST_XINPUT2_INCLUDE_DIR)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${TEMPEST_XINPUT2_INCLUDE_DIR})
+    target_link_libraries(${PROJECT_NAME} PRIVATE X11::Xi)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE TEMPEST_BUILD_XINPUT2)
+  endif()
 endif()
 
 install(

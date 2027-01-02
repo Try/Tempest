@@ -7,9 +7,12 @@
 #include <Tempest/Log>
 
 #include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 #include <X11/X.h>
 #include <X11/Xlib.h>
@@ -19,6 +22,9 @@
 #include <X11/keysymdef.h>
 #include <X11/Xutil.h>
 #include <X11/Xresource.h>
+#if defined(TEMPEST_BUILD_XINPUT2)
+#include <X11/extensions/XInput2.h>
+#endif
 #undef CursorShape
 
 struct HWND final {
@@ -130,14 +136,342 @@ static void maximizeWindow(SystemApi::Window* w) {
   XSync(dpy,False);
   }
 
+static Cursor invisibleCursor(::Window window) {
+  static const char noData[] = {0,0,0,0,0,0,0,0};
+  XColor black = {};
+  auto   bitmap = XCreateBitmapFromData(dpy,window,noData,8,8);
+  auto   cursor = XCreatePixmapCursor(dpy,bitmap,bitmap,&black,&black,0,0);
+  XFreePixmap(dpy,bitmap);
+  return cursor;
+  }
+
 struct WPayload {
-  Tempest::Window* owner = nullptr;
-  XIC              xic   = nullptr;
+  Tempest::Window* owner      = nullptr;
+  XIC              xic        = nullptr;
   bool             fullscreen = false;
+#if defined(TEMPEST_BUILD_XINPUT2)
+  std::chrono::steady_clock::time_point  relativeRetryAfter        = {};
+  uint64_t                              relativeCaptureGeneration = 0;
+  bool                                  relativeFallback          = false;
+#endif
   };
 
 struct X11Api::Private {
   std::unordered_map<SystemApi::Window*,WPayload> windows;
+
+  SystemApi::Window* relativeWindow = nullptr;
+  double             relativeX      = 0;
+  double             relativeY      = 0;
+
+#if defined(TEMPEST_BUILD_XINPUT2)
+  struct RelativeAxes {
+    int              x = -1;
+    int              y = -1;
+    std::vector<int> unsupported;
+    };
+
+  std::unordered_map<int,RelativeAxes> relativeAxes;
+
+  bool          xiInitialized       = false;
+  bool          xiAvailable         = false;
+  int           xiOpcode            = 0;
+  int           relativeMaster      = 0;
+  unsigned long relativeStartSerial = 0;
+
+  bool supportsRelativeMouseMode() {
+    if(xiInitialized)
+      return xiAvailable;
+    xiInitialized = true;
+    if(dpy==nullptr)
+      return false;
+
+    int         eventBase = 0;
+    int         errorBase = 0;
+    int         major     = 2;
+    int         minor     = 1;
+    const auto* disabled  = std::getenv("TEMPEST_DISABLE_XINPUT2");
+    if(disabled!=nullptr && std::strcmp(disabled,"1")==0)
+      return false;
+
+    if(XQueryExtension(dpy,"XInputExtension",&xiOpcode,&eventBase,&errorBase) &&
+       XIQueryVersion(dpy,&major,&minor)==Success) {
+      // XI 2.1 introduced the RawEvent source device ID needed for axis mapping.
+      xiAvailable = major>2 || (major==2 && minor>=1);
+      }
+    return xiAvailable;
+    }
+
+  int clientPointer() {
+    int master = 0;
+    if(XIGetClientPointer(dpy,None,&master))
+      return master;
+
+    // A core pointer request assigns the default ClientPointer when none is set.
+    ::Window rootWin = None;
+    ::Window child   = None;
+    int      rootX   = 0;
+    int      rootY   = 0;
+    int      winX    = 0;
+    int      winY    = 0;
+    unsigned mask    = 0;
+    XQueryPointer(dpy,root,&rootWin,&child,&rootX,&rootY,&winX,&winY,&mask);
+    if(XIGetClientPointer(dpy,None,&master))
+      return master;
+
+    master = 0;
+    int   count = 0;
+    auto* info  = XIQueryDevice(dpy,XIAllMasterDevices,&count);
+    if(info==nullptr)
+      return 0;
+    for(int i=0; i<count; ++i) {
+      if(info[i].use!=XIMasterPointer || !info[i].enabled)
+        continue;
+      if(master!=0) {
+        master = 0; // No unambiguous ClientPointer, use legacy input.
+        break;
+        }
+      master = info[i].deviceid;
+      }
+    XIFreeDeviceInfo(info);
+    return master;
+    }
+
+  bool updateRelativeAxes(int master) {
+    relativeAxes.clear();
+    static const auto relX       = XInternAtom(dpy,"Rel X",False);
+    static const auto relY       = XInternAtom(dpy,"Rel Y",False);
+    static const auto absX       = XInternAtom(dpy,"Abs X",False);
+    static const auto absY       = XInternAtom(dpy,"Abs Y",False);
+    static const auto horizWheel = XInternAtom(dpy,"Rel Horiz Wheel",False);
+    static const auto vertWheel  = XInternAtom(dpy,"Rel Vert Wheel",False);
+
+    int   count = 0;
+    auto* info  = XIQueryDevice(dpy,XIAllDevices,&count);
+    if(info==nullptr)
+      return false;
+
+    bool usable = false;
+    for(int i=0; i<count; ++i) {
+      RelativeAxes axes;
+      for(int r=0; r<info[i].num_classes; ++r) {
+        auto* cls = info[i].classes[r];
+        if(cls->type!=XIValuatorClass)
+          continue;
+        auto* val    = reinterpret_cast<XIValuatorClassInfo*>(cls);
+        bool  scroll = val->label!=None && (val->label==horizWheel || val->label==vertWheel);
+#if defined(XIScrollClass)
+        for(int s=0; !scroll && s<info[i].num_classes; ++s) {
+          auto* other = info[i].classes[s];
+          if(other->type==XIScrollClass && reinterpret_cast<XIScrollClassInfo*>(other)->number==val->number)
+            scroll = true;
+          }
+#endif
+        if(scroll)
+          continue;
+
+        const bool horizontal = (relX!=None && val->label==relX) || (val->label==None && val->number==0);
+        const bool vertical   = (relY!=None && val->label==relY) || (val->label==None && val->number==1);
+        if(val->mode==XIModeRelative && horizontal) {
+          axes.x = val->number;
+          } else if(val->mode==XIModeRelative && vertical) {
+          axes.y = val->number;
+          } else if(horizontal || vertical || val->number==0 || val->number==1 ||
+                    (val->label!=None && (val->label==absX || val->label==absY))) {
+          axes.unsupported.push_back(val->number);
+          }
+        }
+
+      if(info[i].enabled && (axes.x>=0 || axes.y>=0) &&
+         ((info[i].use==XIMasterPointer && info[i].deviceid==master) ||
+          (info[i].use==XISlavePointer && info[i].attachment==master))) {
+        usable = true;
+        }
+      relativeAxes.emplace(info[i].deviceid,std::move(axes));
+      }
+    XIFreeDeviceInfo(info);
+    return usable;
+    }
+
+  bool selectRelativeMouse(bool enable) {
+    unsigned char rawMask[XIMaskLen(XI_RawMotion)]           = {};
+    unsigned char deviceMask[XIMaskLen(XI_HierarchyChanged)] = {};
+    if(enable) {
+      XISetMask(rawMask,XI_RawMotion);
+      XISetMask(deviceMask,XI_HierarchyChanged);
+      XISetMask(deviceMask,XI_DeviceChanged);
+      }
+    XIEventMask masks[] = {
+      {XIAllMasterDevices,int(sizeof(rawMask)),rawMask},
+      {XIAllDevices,int(sizeof(deviceMask)),deviceMask}
+      };
+    return XISelectEvents(dpy,root,masks,2)==Success;
+    }
+
+  void onRawMotion(const XIRawEvent& event) {
+    if(relativeWindow==nullptr || event.serial<relativeStartSerial || event.deviceid!=relativeMaster)
+      return;
+    const int source = event.sourceid!=0 ? event.sourceid : event.deviceid;
+    auto      it     = relativeAxes.find(source);
+    if(it==relativeAxes.end()) {
+      if(!updateRelativeAxes(relativeMaster)) {
+        releaseRelativeMouse();
+        return;
+        }
+      it = relativeAxes.find(source);
+      }
+    if(it==relativeAxes.end()) {
+      fallbackRelativeMouse();
+      return;
+      }
+
+    double        dx    = 0;
+    double        dy    = 0;
+    const double* value = event.raw_values;
+    for(int axis=0; axis<event.valuators.mask_len*8; ++axis) {
+      if(!XIMaskIsSet(event.valuators.mask,axis))
+        continue;
+      for(int unsupported : it->second.unsupported) {
+        if(axis==unsupported) {
+          fallbackRelativeMouse();
+          return;
+          }
+        }
+      if(axis==it->second.x)
+        dx = *value;
+      if(axis==it->second.y)
+        dy = *value;
+      ++value;
+      }
+    relativeX += dx;
+    relativeY += dy;
+    }
+
+  void fallbackRelativeMouse() {
+    // Real absolute motion on a mixed seat retires capture for this request.
+    // Immediate retries would repeatedly lose motion from the same source.
+    if(auto* p = findWindow(relativeWindow))
+      p->relativeFallback = true;
+    releaseRelativeMouse();
+    }
+
+  void onGenericEvent(XGenericEventCookie& cookie) {
+    if(!xiAvailable || cookie.extension!=xiOpcode || !XGetEventData(dpy,&cookie))
+      return;
+    if(cookie.evtype==XI_RawMotion) {
+      onRawMotion(*static_cast<XIRawEvent*>(cookie.data));
+      }
+    else if(relativeWindow!=nullptr && cookie.evtype==XI_HierarchyChanged) {
+      if(clientPointer()!=relativeMaster || !updateRelativeAxes(relativeMaster)) {
+        releaseRelativeMouse();
+        }
+      }
+    else if(relativeWindow!=nullptr && cookie.evtype==XI_DeviceChanged) {
+      if(!updateRelativeAxes(relativeMaster))
+        releaseRelativeMouse();
+      }
+    XFreeEventData(dpy,&cookie);
+    }
+#endif
+
+  void releaseRelativeMouse(bool cancelButtons = true) {
+    if(relativeWindow==nullptr)
+      return;
+    auto* p        = findWindow(relativeWindow);
+    relativeWindow = nullptr;
+    relativeX      = 0;
+    relativeY      = 0;
+#if defined(TEMPEST_BUILD_XINPUT2)
+    if(p!=nullptr)
+      ++p->relativeCaptureGeneration;
+    relativeMaster = 0;
+    selectRelativeMouse(false);
+    XUngrabPointer(dpy,CurrentTime);
+    XFlush(dpy);
+#endif
+    if(cancelButtons && p!=nullptr && p->owner!=nullptr)
+      SystemApi::dispatchMouseCancel(*p->owner);
+    }
+
+  bool setRelativeMouseMode(SystemApi::Window* w, bool enable) {
+    auto* p = findWindow(w);
+    if(p==nullptr)
+      return false;
+    if(!enable) {
+#if defined(TEMPEST_BUILD_XINPUT2)
+      p->relativeRetryAfter = {};
+      p->relativeFallback  = false;
+#endif
+      if(relativeWindow==w)
+        releaseRelativeMouse();
+      return false;
+      }
+    if(relativeWindow==w)
+      return true;
+#if defined(TEMPEST_BUILD_XINPUT2)
+    if(!supportsRelativeMouseMode() || p->relativeFallback)
+      return false;
+    const auto now = std::chrono::steady_clock::now();
+    if(now<p->relativeRetryAfter)
+      return false;
+    // Temporary pointer grabs must not cause a synchronous X round trip each frame.
+    p->relativeRetryAfter = now + std::chrono::milliseconds(250);
+
+    ::Window focus    = None;
+    int      revertTo = 0;
+    XGetInputFocus(dpy,&focus,&revertTo);
+    if(focus!=HWND(w))
+      return false;
+
+    if(relativeWindow!=nullptr) {
+      releaseRelativeMouse();
+      if(relativeWindow!=nullptr || findWindow(w)==nullptr)
+        return relativeWindow==w;
+      // Cancellation callbacks may change focus or destroy a window.
+      XGetInputFocus(dpy,&focus,&revertTo);
+      if(focus!=HWND(w))
+        return false;
+      }
+    const int master = clientPointer();
+    if(master==0)
+      return false;
+    if(!updateRelativeAxes(master))
+      return false;
+    const auto cursor = invisibleCursor(HWND(w));
+    if(!selectRelativeMouse(true)) {
+      XFreeCursor(dpy,cursor);
+      return false;
+      }
+    // Select first, so no raw reports are lost between the grab and event selection.
+    relativeStartSerial = NextRequest(dpy);
+    // With owner_events=True, X11 may deliver the same raw event through both routes.
+    const int status = XGrabPointer(dpy,HWND(w),False,ButtonPressMask|ButtonReleaseMask|PointerMotionMask,
+                                    GrabModeAsync,GrabModeAsync,HWND(w),cursor,CurrentTime);
+    XFreeCursor(dpy,cursor);
+    if(status!=GrabSuccess) {
+      selectRelativeMouse(false);
+      XFlush(dpy);
+      return false;
+      }
+
+    relativeMaster = master;
+    relativeWindow = w;
+    relativeX      = 0;
+    relativeY      = 0;
+    XFlush(dpy);
+    return true;
+#else
+    return false;
+#endif
+    }
+
+  void onFocus(SystemApi::Window* w, bool focused) {
+#if defined(TEMPEST_BUILD_XINPUT2)
+    if(auto* p = findWindow(w))
+      p->relativeRetryAfter = {};
+#endif
+    if(!focused && relativeWindow==w)
+      releaseRelativeMouse();
+    }
 
   void onCreateWindow(SystemApi::Window* w, Tempest::Window *owner) {
     WPayload p;
@@ -146,6 +480,8 @@ struct X11Api::Private {
     }
 
   void onDestroyWindow(SystemApi::Window* w){
+    if(relativeWindow==w)
+      releaseRelativeMouse(false);
     if(auto p = findWindow(w)) {
       XDestroyIC(p->xic);
       }
@@ -231,8 +567,9 @@ X11Api::X11Api() {
   XrmInitialize();
   dpy = XOpenDisplay(nullptr);
 
-  if(dpy != nullptr)
+  if(dpy != nullptr) {
     root = DefaultRootWindow(dpy);
+    }
 
   // X input method setup, only strictly necessary for intl key text
   // loads the XMODIFIERS environment variable to see what IME to use
@@ -247,6 +584,7 @@ X11Api::X11Api() {
   }
 
 X11Api::~X11Api() {
+  impl->releaseRelativeMouse(false);
   impl.reset();
   }
 
@@ -443,6 +781,8 @@ void X11Api::implSetWindowTitle(SystemApi::Window *w, const char *utf8) {
   }
 
 void X11Api::implSetCursorPosition(SystemApi::Window *w, int x, int y) {
+  if(impl->relativeWindow==w)
+    return;
   // activeCursorChange = 1;
   XWarpPointer(dpy, None, HWND(w), 0, 0, 0, 0, x, y);
   XFlush(dpy);
@@ -459,18 +799,9 @@ void X11Api::implShowCursor(SystemApi::Window *w, CursorShape show) {
   HWND hwnd(w);
 
   if(show==CursorShape::Hidden) {
-    Cursor invisibleCursor;
-    ::Pixmap bitmapNoData;
-    XColor black;
-    static char noData[] = { 0,0,0,0,0,0,0,0 };
-    black.red = black.green = black.blue = 0;
-
-    bitmapNoData    = XCreateBitmapFromData(dpy, hwnd, noData, 8, 8);
-    invisibleCursor = XCreatePixmapCursor(dpy, bitmapNoData, bitmapNoData,
-                                          &black, &black, 0, 0);
-    XDefineCursor(dpy, hwnd, invisibleCursor);
-    XFreeCursor(dpy, invisibleCursor);
-    XFreePixmap(dpy, bitmapNoData);
+    const auto cursor = invisibleCursor(hwnd);
+    XDefineCursor(dpy,hwnd,cursor);
+    XFreeCursor(dpy,cursor);
     } else {
     const char* name = nullptr;
     switch(show) {
@@ -508,6 +839,35 @@ void X11Api::implShowCursor(SystemApi::Window *w, CursorShape show) {
   XSync(dpy, False);
   }
 
+bool X11Api::implSupportsRelativeMouseMode() {
+#if defined(TEMPEST_BUILD_XINPUT2)
+  return impl->supportsRelativeMouseMode();
+#else
+  return false;
+#endif
+  }
+
+bool X11Api::implSetRelativeMouseMode(SystemApi::Window* w, bool enable) {
+  return impl->setRelativeMouseMode(w,enable);
+  }
+
+uint64_t X11Api::implRelativeMouseCaptureGeneration(SystemApi::Window* w) {
+#if defined(TEMPEST_BUILD_XINPUT2)
+  if(auto* p = impl->findWindow(w))
+    return p->relativeCaptureGeneration;
+#endif
+  return 0;
+  }
+
+PointF X11Api::implTakeRelativeMouseDelta(SystemApi::Window* w) {
+  if(impl->relativeWindow!=w)
+    return {};
+  const PointF delta(float(impl->relativeX),float(impl->relativeY));
+  impl->relativeX = 0;
+  impl->relativeY = 0;
+  return delta;
+  }
+
 Rect X11Api::implWindowClientRect(SystemApi::Window *w) {
   XWindowAttributes xwa;
   XGetWindowAttributes(dpy, HWND(w), &xwa);
@@ -528,6 +888,7 @@ int X11Api::implExec(SystemApi::AppCallBack &cb) {
   while (!isExit.load()) {
     implProcessEvents(cb);
     }
+  impl->releaseRelativeMouse();
   return 0;
   }
 
@@ -536,6 +897,13 @@ void X11Api::implProcessEvents(SystemApi::AppCallBack &cb) {
   if(XPending(dpy)>0) {
     XEvent xev={};
     XNextEvent(dpy, &xev);
+
+    if(xev.type==GenericEvent) {
+#if defined(TEMPEST_BUILD_XINPUT2)
+      impl->onGenericEvent(xev.xcookie);
+#endif
+      return;
+      }
 
     HWND hWnd = xev.xclient.window;
     auto it = impl->findWindow(hWnd.ptr());
@@ -555,6 +923,11 @@ void X11Api::implProcessEvents(SystemApi::AppCallBack &cb) {
           Tempest::SizeEvent e(xev.xconfigure.width, xev.xconfigure.height);
           SystemApi::dispatchResize(cb,e);
           }
+        break;
+        }
+      case UnmapNotify:
+      case DestroyNotify: {
+        impl->onFocus(hWnd.ptr(),false);
         break;
         }
       case PropertyNotify:{
@@ -599,6 +972,8 @@ void X11Api::implProcessEvents(SystemApi::AppCallBack &cb) {
         break;
         }
       case EnterNotify: {
+        if(impl->relativeWindow==hWnd.ptr())
+          break;
         MouseEvent e( xev.xcrossing.x,
                       xev.xcrossing.y,
                       Event::ButtonNone,
@@ -611,16 +986,24 @@ void X11Api::implProcessEvents(SystemApi::AppCallBack &cb) {
         break;
         }
       case FocusIn: {
+        impl->onFocus(hWnd.ptr(),true);
         FocusEvent e(true, Event::UnknownReason);
         SystemApi::dispatchFocus(cb, e);
         break;
         }
       case FocusOut: {
-        FocusEvent e(false, Event::UnknownReason);
-        SystemApi::dispatchFocus(cb, e);
+        impl->onFocus(hWnd.ptr(),false);
+        if(auto* p = impl->findWindow(hWnd.ptr())) {
+          if(p->owner!=nullptr) {
+            FocusEvent e(false, Event::UnknownReason);
+            SystemApi::dispatchFocus(*p->owner,e);
+            }
+          }
         break;
         }
       case MotionNotify: {
+        if(impl->relativeWindow==hWnd.ptr())
+          break;
         if(activeCursorChange == 1) {
           // FIXME: mouse behave crazy in OpenGothic
           activeCursorChange = 0;

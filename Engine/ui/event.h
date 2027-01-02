@@ -243,8 +243,9 @@ class MouseEvent : public Event {
                Modifier m = M_NoModifier,
                int mdelta = 0,
                int mouseID = 0,
-               Type t = MouseMove)
-      :Event(t), x(mx), y(my), delta(mdelta), button(b), modifier(m), mouseID(mouseID) {
+               Type t = MouseMove,
+               bool canceled = false)
+      :Event(t), x(mx), y(my), delta(mdelta), button(b), modifier(m), mouseID(mouseID), canceled(canceled) {
       }
 
     const int x, y, delta;
@@ -254,6 +255,11 @@ class MouseEvent : public Event {
     const int mouseID;
 
     Point pos() const { return Point(x,y); }
+    // A canceled mouse-up ends a held press or drag without activating it.
+    bool  isCanceled() const { return canceled; }
+
+  private:
+    const bool canceled;
   };
 
 class KeyEvent: public Event {

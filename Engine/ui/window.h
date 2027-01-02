@@ -46,6 +46,12 @@ class Window : public Widget {
 
     void         setCursorPosition(int x, int y);
     void         setCursorPosition(const Point& p);
+    // Platform capability. A request can still fail, returning false for fallback.
+    bool         supportsRelativeMouseMode() const;
+    bool         setRelativeMouseMode(bool enable);
+    // Increments on every end of an active capture, including asynchronous loss.
+    uint64_t     relativeMouseCaptureGeneration() const;
+    PointF       takeRelativeMouseDelta();
 
   private:
     void         implShowCursor(CursorShape s);
